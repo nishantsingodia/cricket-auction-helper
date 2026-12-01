@@ -13,10 +13,12 @@
 // instead of fuzzy-matching — the same identity the points sheet & draft use.
 import registry from "./players.json";
 
+// `uncapped:<slug>` placeholder entries (players with no ball-by-ball record yet) carry no
+// cricsheet_id / espn_id keys at all, so both are optional here and normalised to null below.
 type RegEntry = {
   display: string;
-  cricsheet_id: string | null;
-  espn_id: string | null;
+  cricsheet_id?: string | null;
+  espn_id?: string | null;
   aliases: string[];
 };
 
@@ -33,7 +35,7 @@ export function regNorm(s: string): string {
     .trim();
 }
 
-const players = (registry as { players: Record<string, RegEntry> }).players;
+const players = (registry as unknown as { players: Record<string, RegEntry> }).players;
 const aliasToPid = new Map<string, string>();
 for (const [pid, e] of Object.entries(players)) {
   for (const a of e.aliases) if (!aliasToPid.has(a)) aliasToPid.set(a, pid);
@@ -51,5 +53,11 @@ export function resolveByName(name: string): ResolvedPlayer | null {
   const pid = aliasToPid.get(regNorm(name));
   if (!pid) return null;
   const e = players[pid];
-  return { pid, cricsheetId: e.cricsheet_id, espnId: e.espn_id, display: e.display };
+  return { pid, cricsheetId: e.cricsheet_id ?? null, espnId: e.espn_id ?? null, display: e.display };
+}
+
+// Every feed spelling the registry holds for a pid (already regNorm-ed) — e.g. the cricsheet
+// initials form "mw short" for "Matthew Short". Used to index pool rows under announced names.
+export function aliasesOf(pid: string): string[] {
+  return players[pid]?.aliases ?? [];
 }

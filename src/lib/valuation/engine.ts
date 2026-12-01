@@ -64,6 +64,8 @@ import {
   wcplExpectedMatches,
 } from "@/lib/squads/wcpl-2026";
 import { WBBL_2026_NAME, WBBL_COUNTING_PICKS, wbblExpectedMatches } from "@/lib/squads/wbbl-2026";
+import { BBL_2026_NAME, BBL_COUNTING_PICKS } from "@/lib/squads/bbl-2026";
+import { buildBblEntryMap, bblExpectedMatchesForEntry } from "@/lib/squads/bbl-expected";
 
 /**
  * IPL Auction Valuation Engine — 2-Score Model
@@ -453,6 +455,18 @@ export async function recalculateValuations(
   // NO scale correction — measured 26 Oct 2026, WBBL FP = 1.05x the same players' WPL+T20I FP
   // (70 players), i.e. noise; WBBL is the target scale AND roughly the quality-set scale.
   const isWbbl = tournamentRow?.name === WBBL_2026_NAME;
+  // BBL|16 2026-27: men's franchise T20 at full size — 8 clubs, 10 league games each + 4 finals.
+  // The CPL archetype (marquee franchise quality set, per-bucket k=5 shrinkage toward 40, default
+  // 40/30/10/20 weights) with three BBL-specific pieces:
+  //   (1) SEASON-aligned league buckets. A BBL season straddles New Year, so calendar 2025 would be
+  //       half BBL|14 and half BBL|15. B = Jul 2025–Jun 2026 (BBL|15), C = Jul 2024–Jun 2025 (BBL|14).
+  //   (2) HUN rows scaled UP to the 20-over scale per role (ETPL_HUNDRED_UPLIFT, measured), because
+  //       the English overseas carry their freshest form in the 100-ball Hundred.
+  //   (3) Expected matches keyed on IDENTITY with availability caps / stand-in floors — the BBL's
+  //       churn (Test call-ups, part-season overseas stints, local replacements) is the biggest
+  //       price lever in this pool. See bbl-2026.ts.
+  // NO scale correction: measured 1 Dec 2026, BBL FP = 1.01x the same players' other quality FP.
+  const isBbl = tournamentRow?.name === BBL_2026_NAME;
   // ENG v SL + IND v AFG T20I 2026: ONE pool spanning TWO concurrent 3-match bilateral T20I series.
   // Bilateral in every respect that a single series is — no league season, so the 60/40 recency
   // weights apply, and expected matches is a flat 3/1 — plus the two things that only a
@@ -514,7 +528,7 @@ export async function recalculateValuations(
   // DEFAULT calendar season buckets and they must NOT slide back the way LPL's do: WCPL ran a real
   // 2025 season (Sep 2025) and a 2024 one, so buckets B and C are genuinely populated and the
   // default 40/30/10/20 weights apply — identical reasoning to CPL, hence no score1Weights entry.
-  const leagueFmt = isHundred ? "HUN" : isMLC ? "MLC" : isLpl ? "LPL" : isCpl ? "CPL" : isWcpl ? "WCPL" : isWbbl ? "WBBL" : isEtpl ? "ETPL" : "IPL";
+  const leagueFmt = isHundred ? "HUN" : isMLC ? "MLC" : isLpl ? "LPL" : isCpl ? "CPL" : isWcpl ? "WCPL" : isWbbl ? "WBBL" : isBbl ? "BBL" : isEtpl ? "ETPL" : "IPL";
   const qualityList = isHundredMen
     // Marquee franchise leagues only — Vitality Blast ('BLAST') is EXCLUDED: it's domestic
     // county T20 (a tier below), and at 1,557 matches it's the largest bucket, so counting it
@@ -537,6 +551,11 @@ export async function recalculateValuations(
     // PSL, de Kock in SA20/ILT20, Gurbaz/Nabi in everything). Counting only CPL+IPL would park most
     // of the marquee overseas talent at baseline. BLAST stays excluded (county tier, would swamp).
     ? "'CPL','IPL','BBL','PSL','LPL','SA20','ILT20','MLC','HUN'"
+    : isBbl
+    // The men's marquee franchise set (CPL's list with BBL as the home league) + top-8 T20Is via
+    // the default gate. BLAST stays out (county tier, would swamp the sample). HUN is IN but scaled
+    // up to the 20-over scale per role — see bblFpExpr below.
+    ? "'BBL','IPL','PSL','CPL','LPL','SA20','ILT20','MLC','HUN'"
     : isWcpl
     // The women's marquee set. Identical to the isHundredWomen list ABOVE except for one
     // deliberate omission: 'HUN' is EXCLUDED. The Hundred is a 100-ball competition played on a
@@ -648,8 +667,21 @@ export async function recalculateValuations(
     ` * (CASE WHEN opposition NOT IN (${TOP_8_NATIONS.map(() => "?").join(",")})` +
     ` THEN ${TWIN_ODI_WEAK_OPP_FP_MULT} ELSE 1 END)`;
 
+  // BBL: Hundred rows scaled UP to the 20-over scale per role (the same measured ETPL constants),
+  // with NO weak-opposition discount — the default top-8 gate already excludes associate T20Is.
+  const bblFpExpr = (roleExpr: string) =>
+    `fantasy_points` +
+    ` * (CASE WHEN format = 'HUN' THEN (CASE ${roleExpr}` +
+    ` WHEN 'BAT' THEN ${ETPL_HUNDRED_UPLIFT.BAT}` +
+    ` WHEN 'WK' THEN ${ETPL_HUNDRED_UPLIFT.WK}` +
+    ` WHEN 'AR' THEN ${ETPL_HUNDRED_UPLIFT.AR}` +
+    ` WHEN 'BOWL' THEN ${ETPL_HUNDRED_UPLIFT.BOWL}` +
+    ` ELSE ${ETPL_HUNDRED_UPLIFT_FALLBACK} END) ELSE 1 END)`;
+
   const fpExpr = isEtpl || isTwinT20
     ? etplFpExpr("(SELECT role FROM players WHERE id = match_performances.player_id)")
+    : isBbl
+    ? bblFpExpr("(SELECT role FROM players WHERE id = match_performances.player_id)")
     : isTwinOdi
     ? twinOdiFpExpr
     : "fantasy_points";
@@ -686,10 +718,11 @@ export async function recalculateValuations(
   // 2025 edition, so the two season buckets SLIDE BACK to the two most recent ACTUAL seasons —
   // 2024 (B) and 2023 (C) — instead of leaving B empty and blindly redistributing its weight onto
   // the (often single-game) recency bucket. This anchors form on real LPL seasons, not a void.
-  const seasonRecentStart = isLpl ? "2024-01-01" : "2025-01-01";
-  const seasonRecentEnd = isLpl ? "2025-01-01" : "2026-01-01";
-  const seasonPriorStart = isLpl ? "2023-01-01" : "2024-01-01";
-  const seasonPriorEnd = isLpl ? "2024-01-01" : "2025-01-01";
+  // BBL: season-aligned (a BBL season runs Dec→Jan) — B = BBL|15, C = BBL|14.
+  const seasonRecentStart = isLpl ? "2024-01-01" : isBbl ? "2025-07-01" : "2025-01-01";
+  const seasonRecentEnd = isLpl ? "2025-01-01" : isBbl ? "2026-07-01" : "2026-01-01";
+  const seasonPriorStart = isLpl ? "2023-01-01" : isBbl ? "2024-07-01" : "2024-01-01";
+  const seasonPriorEnd = isLpl ? "2024-01-01" : isBbl ? "2025-07-01" : "2025-01-01";
 
   const purse = auctionConfig.purse_per_friend;
   const numFriends = auctionConfig.num_friends || 1;
@@ -993,6 +1026,16 @@ export async function recalculateValuations(
 
   // Data-driven per-role scale factors for the Hundred (measured this run from HUN vs T20I at the
   // Hundred grounds — see computeHundredRoleNorm). null for non-Hundred tours (normMult stays 1).
+  // BBL|16: pool row -> squad entry (availability caps, stand-in floors, form overrides). Built over
+  // the WHOLE pool (sold rows too) so claiming is stable; a miss on an entry that carries an
+  // override is logged loudly — it means a cap or override is silently not being applied.
+  const bblEntries = isBbl
+    ? buildBblEntryMap(pool.map((r) => ({ id: r.id, csid: r.csid, name: r.name, ipl_team: r.ipl_team })))
+    : null;
+  if (bblEntries && bblEntries.unmatched.length > 0) {
+    console.warn(`[BBL] squad entries with overrides matched NO pool row: ${bblEntries.unmatched.join(", ")}`);
+  }
+
   const hundredRoleNorm = isHundred
     ? await computeHundredRoleNorm(isHundredWomen ? "female" : "male")
     : null;
@@ -1063,7 +1106,7 @@ export async function recalculateValuations(
         etplRolePrior?.[p.role] ?? ETPL_PRIOR_FALLBACK[p.role] ?? ETPL_PRIOR_FALLBACK.BAT;
       const n = qualNMap.get(p.player_id) ?? 0;
       score1 = (n * rawScore1 + SHRINK_K * prior) / (n + SHRINK_K);
-    } else if (isLpl || isCpl || isWcpl || isWbbl) {
+    } else if (isLpl || isCpl || isWcpl || isWbbl || isBbl) {
       // CPL uses the same PER-BUCKET shrinkage as LPL. The trigger differs slightly: CPL's season
       // buckets are populated, but a squad of 122 is full of players with a 1–3 game CPL season
       // (uncapped domestics, breakout picks, overseas cameos), and a single big score in a 1-game
@@ -1089,6 +1132,11 @@ export async function recalculateValuations(
       }, score1Weights);
     } else {
       score1 = rawScore1;
+    }
+    // BBL|16 per-player sparse-data override (Ben Stokes) — see BblSquadPlayer.efppm.
+    if (bblEntries) {
+      const o = bblEntries.byPoolId.get(p.id)?.efppm;
+      if (o != null) score1 = o;
     }
     const triOverride = triTour?.efppmOverride;
     if (triOverride?.teams.includes(p.ipl_team) && triOverride.byName[p.name] != null) {
@@ -1201,6 +1249,10 @@ export async function recalculateValuations(
       // Squad-number-keyed with an avail CAP (Fatima Sana: first 8 games only).
       // XI 10.75 (10 league + 0.75 finals share) / 12th 2.0 / 13th 1.0 / 14+ 0.5.
       ? wbblExpectedMatches(p.ipl_team, p.squad_number)
+      : isBbl
+      // Identity-keyed (csid, then DB name): positional XI 10.5 / 12th 3 / 13th 2 / 14th 1.5 / 1,
+      // CAPPED by a confirmed absence and FLOORED by a named stand-in role. See bbl-2026.ts.
+      ? bblExpectedMatchesForEntry(bblEntries?.byPoolId.get(p.id), p.squad_number)
       : isWomensWC
       ? getWomensExpectedMatches(p.squad_number, WC_TEAM_TIERS[p.ipl_team] ?? "C")
       : getExpectedMatches(p.squad_number);
@@ -1296,9 +1348,10 @@ export async function recalculateValuations(
   // Split remaining slots: bottom 10% get base price (1 Cr), rest get real prices.
   // BEST-N-OF-M house rule (WBBL: best 16 of 20): the non-counting share of every roster is
   // insurance, not points, so that share of the board goes at the floor instead of 10%.
+  const countingPicks = isWbbl ? WBBL_COUNTING_PICKS : isBbl ? BBL_COUNTING_PICKS : null;
   const benchShare =
-    isWbbl && playersPerFriend > WBBL_COUNTING_PICKS
-      ? Math.max(0.1, 1 - WBBL_COUNTING_PICKS / playersPerFriend)
+    countingPicks != null && playersPerFriend > countingPicks
+      ? Math.max(0.1, 1 - countingPicks / playersPerFriend)
       : 0.1;
   const baseSlots = Math.min(Math.ceil(remainingSlots * benchShare), topPlayers.length);
   const realPlayers = topPlayers.slice(0, topPlayers.length - baseSlots);

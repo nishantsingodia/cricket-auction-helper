@@ -73,6 +73,8 @@ import { buildCPLPool } from "@/lib/squads/build-cpl-pool";
 import { buildWCPLPool } from "@/lib/squads/build-wcpl-pool";
 import { WBBL_2026, WBBL_2026_NAME } from "@/lib/squads/wbbl-2026";
 import { buildWBBLPool } from "@/lib/squads/build-wbbl-pool";
+import { BBL_MEN_2026, BBL_2026_NAME } from "@/lib/squads/bbl-2026";
+import { buildBBLPool } from "@/lib/squads/build-bbl-pool";
 import { buildETPLPool } from "@/lib/squads/build-etpl-pool";
 import { eq } from "drizzle-orm";
 
@@ -818,6 +820,48 @@ export async function POST(request: NextRequest) {
         : undefined;
 
       const built = await buildWBBLPool(sqlite, { auctionId, tournamentId, teams });
+      if (isFirstBuild)
+        await carryOverPreviousLineups({
+          tournamentName: auctionRow.tournament_name,
+          tournamentId,
+          auctionId,
+        });
+      await initializeValuations(tournamentId);
+
+      return NextResponse.json({
+        success: true,
+        teams: built.teams,
+        players: built.players,
+        matched: built.matched,
+        created: built.created,
+        unmatched: built.unmatched,
+        teamBreakdown: built.teamBreakdown,
+      });
+    }
+
+    // ---- BBL|16 2026-27 (men's Big Bash League) — men's franchise T20 ----
+    // 8 clubs, 10 league games each + 4 finals; max 3 overseas in an XI (enforced by squad ORDER).
+    // See bbl-2026.ts.
+    if (auctionRow.tournament_name === BBL_2026_NAME) {
+      let tournamentId = auctionRow.tournament_id;
+      if (!tournamentId) {
+        const t = await sqlite
+          .prepare(
+            `INSERT INTO tournaments (name, format, match_format, purse_per_team, max_squad_size, max_overseas)
+             VALUES (?, 'CUSTOM', 'T20', 100, 18, 3)`
+          )
+          .run(BBL_2026_NAME);
+        tournamentId = Number(t.lastInsertRowid);
+        await sqlite
+          .prepare("UPDATE auctions SET tournament_id = ? WHERE id = ?")
+          .run(tournamentId, auctionId);
+      }
+
+      const teams = Array.isArray(teamsFilter) && teamsFilter.length
+        ? BBL_MEN_2026.filter((t) => teamsFilter.includes(t.short))
+        : undefined;
+
+      const built = await buildBBLPool(sqlite, { auctionId, tournamentId, teams });
       if (isFirstBuild)
         await carryOverPreviousLineups({
           tournamentName: auctionRow.tournament_name,

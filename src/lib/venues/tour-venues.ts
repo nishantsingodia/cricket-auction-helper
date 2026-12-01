@@ -49,6 +49,12 @@ import {
   WBBL_HOME,
   WBBL_TEAM_SCHEDULE,
 } from "@/lib/squads/wbbl-2026";
+import {
+  BBL_2026_NAME,
+  BBL_VENUES,
+  BBL_HOME,
+  BBL_TEAM_SCHEDULE,
+} from "@/lib/squads/bbl-2026";
 
 export type VenueType = "bat_road" | "balanced" | "bowl_friendly";
 
@@ -397,6 +403,27 @@ export async function getTourVenueContext(tournamentName: string): Promise<TourV
       batIndexByGround: d.batIndexByGround,
       teamSchedule: WBBL_TEAM_SCHEDULE,
       homeOf: WBBL_HOME,
+    };
+  }
+
+  if (tournamentName === BBL_2026_NAME) {
+    // Eight home grounds plus the regional "home" games clubs take on the road (Geelong, Launceston,
+    // Canberra, Coffs Harbour...). Read on MEN'S data — never the WBBL read of the same ground.
+    const d = await withBatIndex(
+      BBL_VENUES.map((v) => ({ canonical: v.canonical, variants: v.variants, type: v.type })),
+      "male"
+    );
+    return {
+      tour: tournamentName,
+      neutral: false,
+      gender: "male",
+      venueFormats: ["BBL", "T20"],
+      venueWindowMonths: 36,
+      venues: d.venues,
+      batIndexMedian: d.batIndexMedian,
+      batIndexByGround: d.batIndexByGround,
+      teamSchedule: BBL_TEAM_SCHEDULE,
+      homeOf: BBL_HOME,
     };
   }
 

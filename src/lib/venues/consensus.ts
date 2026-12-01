@@ -21,6 +21,7 @@ import { LPL_2026_NAME } from "@/lib/squads/lpl-2026";
 import { CPL_2026_NAME } from "@/lib/squads/cpl-2026";
 import { MLC_2026_NAME } from "@/lib/squads/mlc-2026";
 import { WBBL_2026_NAME } from "@/lib/squads/wbbl-2026";
+import { BBL_2026_NAME } from "@/lib/squads/bbl-2026";
 
 export interface TourStatScope {
   formats: string[];
@@ -38,6 +39,7 @@ export function getTourStatScope(name: string): TourStatScope | null {
     case CPL_2026_NAME: return { formats: ["CPL"], gender: "male" };
     case MLC_2026_NAME: return { formats: ["MLC"], gender: "male" };
     case WBBL_2026_NAME: return { formats: ["WBBL"], gender: "female" };
+    case BBL_2026_NAME: return { formats: ["BBL"], gender: "male" };
     case WOMENS_T20_WC_2026_NAME: return { formats: ["T20"], gender: "female" };
     case IND_VS_ENG_T20_2026_NAME: return { formats: ["T20"], gender: "male" };
     case ENG_SL_IND_AFG_T20_2026_NAME: return { formats: ["T20"], gender: "male" };

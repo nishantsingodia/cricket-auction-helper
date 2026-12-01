@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { sqlite, withTransaction } from "@/db";
 import { SEARCH_ALIASES } from "@/lib/squads/womens-t20-wc-2026";
 import { WBBL_NAME_ALIASES } from "@/lib/squads/wbbl-2026";
+import { BBL_MEN_2026, BBL_NAME_ALIASES, normKey } from "@/lib/squads/bbl-2026";
+import { resolveByName, aliasesOf, regNorm } from "@/lib/registry";
 
 /**
  * POST /api/auction/quick-sell
@@ -47,11 +49,28 @@ const WBBL_SEARCH: Record<string, string> = Object.fromEntries(
   Object.entries(WBBL_NAME_ALIASES).map(([announced, db]) => [db.toLowerCase(), announced])
 );
 
+// Same idea for BBL|16, whose pool rows are men's cricsheet initials ("MW Short"): every registry
+// spelling of a squad player, plus its hand-verified alias, points back at the announced name.
+const BBL_SEARCH: Record<string, string> = (() => {
+  const m: Record<string, string> = {};
+  for (const t of BBL_MEN_2026) {
+    for (const sp of t.players) {
+      const announced = sp.name.toLowerCase();
+      const hit = resolveByName(sp.name);
+      if (hit) for (const a of aliasesOf(hit.pid)) m[a] ??= announced;
+      const alias = BBL_NAME_ALIASES[normKey(sp.name)];
+      if (alias) m[regNorm(alias)] ??= announced;
+    }
+  }
+  return m;
+})();
+
 function searchTextFor(name: string): string {
   const lower = name.toLowerCase();
   const extra = [
     SEARCH_ALIASES[lower.replace(/[^a-z\s]/g, "").replace(/\s+/g, " ").trim()],
     WBBL_SEARCH[lower],
+    BBL_SEARCH[regNorm(name)],
   ].filter(Boolean);
   return extra.length ? `${lower} ${extra.join(" ")}` : lower;
 }

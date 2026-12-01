@@ -460,3 +460,37 @@ format the series are played in.
   read also swallows "Wanderers Cricket Ground, Windhoek", a different ground in NAMIBIA, which
   moved the measured bat/bowl ratio from 0.93 to 0.73. Potchefstroom has five spellings across two
   renames.
+
+---
+
+## Valuation model (BBL|16 2026-27, men's franchise) — quick reference
+`bbl-2026.ts` (squads + venues), `bbl-expected.ts` (pool row → squad entry), `build-bbl-pool.ts`.
+CPL archetype at BBL size: 8 clubs × 10 league games + 4 finals (19/20/23/26 Jan 2027).
+
+- **Form:** own `BBL` bucket with **SEASON-aligned** buckets (B = Jul 2025–Jun 2026 = BBL|15, C =
+  BBL|14) — calendar years would split every BBL season in two. Quality = BBL/IPL/PSL/CPL/LPL/SA20/
+  ILT20/MLC/HUN + top-8 T20Is; **HUN rows scaled up** to the 20-over scale per role (ETPL constants).
+  No league scale factor (measured BBL = 1.01x other quality FP). Per-bucket k=5 shrinkage toward 40.
+- **Expected matches (calibrated on BBL|14+15 appearances by rank):** XI 10.5 (9.5 league + 1.0
+  finals share) / 12th 3 / 13th 2 / 14th 1.5 / 15+ 1. Known churn is per player in the squad file:
+  `league` (games of 10 he can play — CAPS), `noFinals`, `cover` (stand-in games — FLOORS), and
+  `efppm` (sparse-data form override, e.g. Ben Stokes 55 — his window held 3 Hundred cameos).
+- **⚠️ Pool row → squad entry is TEAM-SCOPED over the pool rows** (`buildBblEntryMap`: pinned csid →
+  exact spelling → name match among that club's ~17 rows). The first version keyed on the shared
+  registry's csid + announced name; 87/137 squad players have no registry csid and a DB spelling
+  ≠ their announced name ("AT Carey"), so 14 caps/overrides SILENTLY never applied (Carey, Smith,
+  Kuhnemann, Murphy, Stokes…). The engine now `console.warn`s `[BBL] squad entries with overrides
+  matched NO pool row` — check the dev log after any re-value.
+- **Squad file is also the points bot's SEED** (`wwc-points-bot/extract_auction_squads.mjs`, bare
+  Node): no `@/` imports in `bbl-2026.ts`, and the team-array export name must contain `MEN`
+  (`BBL_MEN_2026`) — gender is inferred from the export name and BBL/WBBL share all 8 team names.
+- **Identity:** two Tom Rogers (REN = TS Rogers quick, STA = TF Rogers opener) pinned by `csid`;
+  Calvin Harrison = CG Harrison (fuzzy refused: CV Harrison ties on initial); six Shield players with
+  FC-only rows pinned via `BBL_CSID_BRIDGES` (the builder looks pinned csids up directly — no
+  candidate pool carries FC-only players, so they were being minted as statless duplicates).
+- **Designated batter / fielder (new, optional, men's BBL only):** NOT modelled. A designated fielder
+  scores only fielding points — a keeper used that way (Peirson, Curtis) is over-priced. Watch.
+- **`npm run sync-registry` 404s** since wwc-points-bot went private. Workaround: `gh auth switch
+  --user nishantsingodia`, `git -C ../wwc-points-bot fetch`, `git -C ../wwc-points-bot show
+  origin/main:registry/players.json > src/lib/registry/players.json`, switch back. The newer registry
+  has `uncapped:` entries with no cricsheet_id/espn_id keys (RegEntry fields are optional now).

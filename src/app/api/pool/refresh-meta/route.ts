@@ -8,6 +8,8 @@ import { WCPL_2026_NAME, wcplAvailability } from "@/lib/squads/wcpl-2026";
 import { resolveWcplSquads } from "@/lib/squads/build-wcpl-pool";
 import { WBBL_2026_NAME, wbblAvailability } from "@/lib/squads/wbbl-2026";
 import { resolveWbblSquads } from "@/lib/squads/build-wbbl-pool";
+import { BBL_2026_NAME, bblAvailability } from "@/lib/squads/bbl-2026";
+import { resolveBblSquads } from "@/lib/squads/build-bbl-pool";
 
 // POST /api/pool/refresh-meta  { auctionId }
 //
@@ -59,7 +61,8 @@ export async function POST(request: NextRequest) {
     // fixture is a 25% cut to a player's expected matches, which is larger than most form gaps.
     // WBBL|12: squads were still moving the week before the first ball (Wyatt-Hodge -> Athapaththu,
     // Darke -> Lyons, both 25-26 Oct), so late swaps must reach a live pool the same way.
-    const supported = [CPL_2026_NAME, ETPL_2026_NAME, WCPL_2026_NAME, WBBL_2026_NAME];
+    // BBL|16: national call-ups and part-season overseas stints get announced through the summer.
+    const supported = [CPL_2026_NAME, ETPL_2026_NAME, WCPL_2026_NAME, WBBL_2026_NAME, BBL_2026_NAME];
     if (!supported.includes(auction.tournament_name)) {
       return NextResponse.json(
         { error: `refresh-meta supports ${supported.join(" and ")} only` },
@@ -69,9 +72,10 @@ export async function POST(request: NextRequest) {
     const isEtpl = auction.tournament_name === ETPL_2026_NAME;
     const isWcpl = auction.tournament_name === WCPL_2026_NAME;
     const isWbbl = auction.tournament_name === WBBL_2026_NAME;
-    // WCPL and WBBL both resolve availability by player id (see availByPlayerId below).
+    const isBbl = auction.tournament_name === BBL_2026_NAME;
+    // WCPL, WBBL and BBL resolve availability by player id (see availByPlayerId below).
     const availFor = isWbbl ? wbblAvailability : wcplAvailability;
-    const byPid = isWcpl || isWbbl;
+    const byPid = isWcpl || isWbbl || isBbl;
     if (!auction.tournament_id) {
       return NextResponse.json({ error: "auction has no pool yet — fetch the pool first" }, { status: 400 });
     }
@@ -83,6 +87,8 @@ export async function POST(request: NextRequest) {
       ? await resolveWcplSquads(sqlite)
       : isWbbl
       ? await resolveWbblSquads(sqlite)
+      : isBbl
+      ? await resolveBblSquads(sqlite)
       : await resolveCplSquads(sqlite);
     const noteByPlayerId = new Map<number, string>();
     // WCPL resolves availability by PLAYER ID, not by the DB name string cplAvailability takes:
@@ -92,7 +98,11 @@ export async function POST(request: NextRequest) {
     for (const r of resolved) {
       if (r.playerId === null) continue;
       noteByPlayerId.set(r.playerId, r.sp.note ?? "");
-      if (byPid) availByPlayerId.set(r.playerId, availFor(r.sp.name));
+      if (byPid)
+        availByPlayerId.set(
+          r.playerId,
+          isBbl ? bblAvailability(r.sp as Parameters<typeof bblAvailability>[0]) : availFor(r.sp.name)
+        );
     }
 
     const poolRows = await sqlite

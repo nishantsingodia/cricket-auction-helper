@@ -79,6 +79,12 @@ export default function HomePage() {
       note: "8 Australian franchises · 10 league games + 3 finals · valued on WBBL 2025/24 + WPL/T20I form",
     },
     {
+      id: "BBL 2026-27",
+      label: "BBL|16 2026-27",
+      format: "T20",
+      note: "8 Australian clubs · 10 league games + 4 finals · max 3 overseas in an XI · valued on BBL|15/14 + franchise-T20/T20I form",
+    },
+    {
       id: "ETPL 2026",
       label: "ETPL 2026",
       format: "T20",
