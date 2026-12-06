@@ -188,6 +188,8 @@ export default function HomePage() {
   const [numViceCaptains, setNumViceCaptains] = useState(1);
   // Movable-armband house rule: in-tournament C/VC changes allowed per friend (0 = off).
   const [changesAllowed, setChangesAllowed] = useState(0);
+  // Best-N-of-M house rule: only each friend's best N picks score (0/blank = every pick counts).
+  const [countingPicks, setCountingPicks] = useState(0);
   const [friends, setFriends] = useState<FriendInput[]>([
     { name: "", shortName: "", isMe: true },
     { name: "", shortName: "", isMe: false },
@@ -262,6 +264,7 @@ export default function HomePage() {
           numCaptains,
           numViceCaptains,
           changesAllowed,
+          countingPicks: countingPicks > 0 ? countingPicks : null,
           tournamentName: tournament,
           matchFormat:
             TOURNAMENTS.find((t) => t.id === tournament)?.format || "T20",
@@ -542,6 +545,23 @@ export default function HomePage() {
                         )
                       }
                       title="In-tournament C/VC armband changes allowed per friend (0 = fixed armband). >0 widens the C/VC price premium and lowers its peak, since the captaincy multiplier is shared across your top players over the season."
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium mb-1 block">
+                      Best N count
+                    </label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={playersPerFriend}
+                      value={countingPicks}
+                      onChange={(e) =>
+                        setCountingPicks(
+                          Math.max(0, parseInt(e.target.value) || 0)
+                        )
+                      }
+                      title="Only each friend's best N picks score (e.g. 16 of 20, 40 of 45). 0 = every pick counts. The non-counting picks are priced at the floor."
                     />
                   </div>
                 </div>

@@ -65,6 +65,8 @@ interface CreateAuctionBody {
   // Movable-armband house rule: in-tournament C/VC changes allowed per friend
   // (0 = off = fixed armband). Consumed by the valuation engine's C/VC premium.
   changesAllowed?: number;
+  // Best-N-of-M house rule: only each friend's best N picks score. Omit/null = every pick counts.
+  countingPicks?: number | null;
   tournamentName?: string;
   matchFormat?: string;
   friends: { name: string; shortName: string; isMe: boolean }[];
@@ -98,6 +100,7 @@ export async function POST(request: NextRequest) {
       numCaptains = 1,
       numViceCaptains = 1,
       changesAllowed = 0,
+      countingPicks = null,
       tournamentName = "IPL 2026",
       matchFormat = "T20",
       friends,
@@ -131,8 +134,8 @@ export async function POST(request: NextRequest) {
       // Create auction
       const result = await tx
         .prepare(
-          `INSERT INTO auctions (name, tournament_name, match_format, num_friends, purse_per_friend, players_per_friend, num_captains, num_vice_captains, changes_allowed, status)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'SETUP')`
+          `INSERT INTO auctions (name, tournament_name, match_format, num_friends, purse_per_friend, players_per_friend, num_captains, num_vice_captains, changes_allowed, counting_picks, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'SETUP')`
         )
         .run(
           name,
@@ -143,7 +146,8 @@ export async function POST(request: NextRequest) {
           playersPerFriend,
           numCaptains,
           numViceCaptains,
-          changesAllowed
+          changesAllowed,
+          countingPicks && countingPicks > 0 && countingPicks < playersPerFriend ? countingPicks : null
         );
       auctionId = Number(result.lastInsertRowid);
 

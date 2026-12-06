@@ -360,12 +360,12 @@ export async function recalculateValuations(
   const auctionQuery = auctionId
     ? await sqlite
         .prepare(
-          "SELECT purse_per_friend, num_friends, players_per_friend, num_captains, num_vice_captains, changes_allowed FROM auctions WHERE id = ?"
+          "SELECT purse_per_friend, num_friends, players_per_friend, num_captains, num_vice_captains, changes_allowed, counting_picks FROM auctions WHERE id = ?"
         )
         .get(auctionId)
     : await sqlite
         .prepare(
-          "SELECT purse_per_friend, num_friends, players_per_friend, num_captains, num_vice_captains, changes_allowed FROM auctions WHERE tournament_id = ? LIMIT 1"
+          "SELECT purse_per_friend, num_friends, players_per_friend, num_captains, num_vice_captains, changes_allowed, counting_picks FROM auctions WHERE tournament_id = ? LIMIT 1"
         )
         .get(tournamentId);
   const auctionConfig = auctionQuery as {
@@ -375,6 +375,7 @@ export async function recalculateValuations(
     num_captains: number;
     num_vice_captains: number;
     changes_allowed: number | null;
+    counting_picks: number | null;
   } | undefined;
 
   if (!auctionConfig) return;
@@ -1348,14 +1349,13 @@ export async function recalculateValuations(
   // Split remaining slots: bottom 10% get base price (1 Cr), rest get real prices.
   // BEST-N-OF-M house rule (WBBL/BBL: best 16 of 20): the non-counting share of every roster is
   // insurance, not points, so that share of the board goes at the floor instead of 10%.
-  // The rule belongs to the 5-friend group's 20-PICK format, not to the tournament: it applies
-  // only when the auction is configured for 20 picks. Every other auction on the same tournament
-  // counts all picks. Auction 57 (2 friends × 45 picks on BBL) inherited "best 16" → 1 − 16/45 =
-  // 64% of the board went to the ₹1 floor and only 32 players got a real price.
-  const HOUSE_RULE_ROSTER = 20;
-  const countingPicks =
-    playersPerFriend !== HOUSE_RULE_ROSTER ? null
-    : isWbbl ? WBBL_COUNTING_PICKS : isBbl ? BBL_COUNTING_PICKS : null;
+  // The rule is PER AUCTION (auctions.counting_picks; NULL = every pick counts), never per
+  // tournament: auction 57 (P&N, 2 × 45 picks, best 40) sits on the same BBL tournament as the
+  // 5-way auction 56 (best 16 of 20), and inheriting the 5-way's 16 sent 64% of its board to ₹1.
+  // Fallback for WBBL/BBL auctions created before the column existed: a 20-pick auction = best 16.
+  const legacyCounting =
+    playersPerFriend === 20 ? (isWbbl ? WBBL_COUNTING_PICKS : isBbl ? BBL_COUNTING_PICKS : null) : null;
+  const countingPicks = auctionConfig.counting_picks ?? legacyCounting;
   const benchShare =
     countingPicks != null && playersPerFriend > countingPicks
       ? Math.max(0.1, 1 - countingPicks / playersPerFriend)

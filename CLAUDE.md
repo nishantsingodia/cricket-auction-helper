@@ -464,6 +464,14 @@ format the series are played in.
 ---
 
 ## Valuation model (BBL|16 2026-27, men's franchise) — quick reference
+
+**Best-N-of-M scoring is a per-AUCTION setting** (`auctions.counting_picks`, NULL = every pick counts;
+"Best N count" on the create form; PATCH `/api/auction/[id]` accepts it, then re-run `/api/auction/start`).
+5-way WBBL/BBL = 16 of 20; P&N BBL (auction 57) = 40 of 45. The engine prices the non-counting share
+(1 − N/M, min 10%) at the floor. Never key a house rule on the tournament — the same tournament hosts a
+5-way and a P&N auction (auction 57 first inherited "16" and priced 105/137 players at ₹1). WBBL/BBL
+20-pick auctions without the column set fall back to 16. The column was added by hand (ALTER TABLE) on
+local + Turso, like changes_allowed — there is no migration file.
 `bbl-2026.ts` (squads + venues), `bbl-expected.ts` (pool row → squad entry), `build-bbl-pool.ts`.
 CPL archetype at BBL size: 8 clubs × 10 league games + 4 finals (19/20/23/26 Jan 2027).
 

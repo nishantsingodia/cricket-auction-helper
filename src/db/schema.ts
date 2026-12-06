@@ -218,6 +218,11 @@ export const auctions = sqliteTable("auctions", {
   // House-rule lever (default OFF): movable C/VC armband (in-tournament changes),
   // consumed by the valuation engine's C/VC premium (wider band, lower peak).
   changesAllowed: integer("changes_allowed").default(0),
+  // House-rule lever: BEST-N-OF-M scoring — only each friend's best N picks score (5-way WBBL/BBL:
+  // 16 of 20; P&N BBL: 40 of 45). NULL = every pick counts. The engine prices the non-counting
+  // share of the board at the floor. Per AUCTION, never per tournament: one tournament routinely
+  // hosts a 5-way and a P&N auction with different rules.
+  countingPicks: integer("counting_picks"),
   status: text("status", {
     enum: ["SETUP", "LIVE", "COMPLETED"],
   }).default("SETUP"),
