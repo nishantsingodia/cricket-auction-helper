@@ -1346,9 +1346,16 @@ export async function recalculateValuations(
   const topPlayerIds = new Set(topPlayers.map((p) => p.id));
 
   // Split remaining slots: bottom 10% get base price (1 Cr), rest get real prices.
-  // BEST-N-OF-M house rule (WBBL: best 16 of 20): the non-counting share of every roster is
+  // BEST-N-OF-M house rule (WBBL/BBL: best 16 of 20): the non-counting share of every roster is
   // insurance, not points, so that share of the board goes at the floor instead of 10%.
-  const countingPicks = isWbbl ? WBBL_COUNTING_PICKS : isBbl ? BBL_COUNTING_PICKS : null;
+  // The rule belongs to the 5-friend group's 20-PICK format, not to the tournament: it applies
+  // only when the auction is configured for 20 picks. Every other auction on the same tournament
+  // counts all picks. Auction 57 (2 friends × 45 picks on BBL) inherited "best 16" → 1 − 16/45 =
+  // 64% of the board went to the ₹1 floor and only 32 players got a real price.
+  const HOUSE_RULE_ROSTER = 20;
+  const countingPicks =
+    playersPerFriend !== HOUSE_RULE_ROSTER ? null
+    : isWbbl ? WBBL_COUNTING_PICKS : isBbl ? BBL_COUNTING_PICKS : null;
   const benchShare =
     countingPicks != null && playersPerFriend > countingPicks
       ? Math.max(0.1, 1 - countingPicks / playersPerFriend)

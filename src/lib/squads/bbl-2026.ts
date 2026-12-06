@@ -64,6 +64,7 @@ export const BBL_XI_SIZE = 11;
 export const BBL_OVERSEAS_IN_XI = 3;
 // House rule (carried over from the WBBL|12 auction, same group): each friend buys 20, best 16
 // count. The engine prices the non-counting share of the board (1 − 16/20 = 20%) at the ₹1 floor.
+// Applies ONLY to a 20-pick auction (engine HOUSE_RULE_ROSTER); any other roster size counts every pick.
 export const BBL_COUNTING_PICKS = 16;
 
 // ── EXPECTED MATCHES ────────────────────────────────────────────────────────

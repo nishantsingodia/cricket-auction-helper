@@ -60,7 +60,8 @@ export const WBBL_2026_NAME = "WBBL 2026";
 export const WBBL_XI_SIZE = 11;
 // House rule: each friend buys 20 but only their BEST 16 score. Picks 17–20 are insurance, so the
 // engine prices that share of the board (1 − 16/20 = 20%) at the ₹1 floor and spreads the money
-// over the players who will actually count. Assumes the friends' configured players_per_friend = 20.
+// over the players who will actually count. Applies ONLY when players_per_friend = 20 (engine
+// HOUSE_RULE_ROSTER); any other roster size on the same tournament counts every pick.
 export const WBBL_COUNTING_PICKS = 16;
 
 // Expected matches. 10 league games each. Finals = 6 team-slots (KO 2 + Challenger 2 + Final 2)
