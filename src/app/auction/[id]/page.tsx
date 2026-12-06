@@ -64,6 +64,7 @@ export interface PoolPlayer {
   ipl_team: string;
   squad_number: number;
   efppm: number;
+  exp_matches?: number | null; // games the engine expects him to play; efppm × this = tour total
   val_floor: number;
   val_expected: number;
   val_ceiling: number;
@@ -223,6 +224,11 @@ const PRICE_RAMP: string[] = [
   "rgba(255,255,255,0.16)", // 6 white — cheapest, faint near-neutral tint
 ];
 const PRICE_BASE: string | null = null; // below the lowest tier → no fill (neutral cell)
+
+// Expected games for display: whole numbers as-is, otherwise one decimal (10.5, 5.7).
+function fmtGames(m: number): string {
+  return Number.isInteger(m) ? String(m) : m.toFixed(1);
+}
 
 function priceRampHex(price: number): string | null {
   const sorted = [..._activeSlabs].sort((a, b) => b.min - a.min);
@@ -1399,6 +1405,14 @@ function SortablePlayerCard({
               {p.efppm > 0 && (
                 <span className="text-[9px] opacity-70">{p.efppm.toFixed(0)} FP</span>
               )}
+              {p.efppm > 0 && p.exp_matches != null && (
+                <span
+                  className="text-[9px] opacity-70 whitespace-nowrap"
+                  title={`${p.efppm.toFixed(0)} points a game × ${fmtGames(p.exp_matches)} expected games = ${Math.round(p.efppm * p.exp_matches)} tour points (the tour total is what best-N counts)`}
+                >
+                  · {fmtGames(p.exp_matches)}g · {Math.round(p.efppm * p.exp_matches)}
+                </span>
+              )}
               {p.status === "SOLD" && (
                 <span className="text-xs font-bold" title="Sold price">
                   {p.sold_price != null ? p.sold_price.toFixed(1) : "—"}
@@ -1652,6 +1666,11 @@ function Masterlist({
                 </TableCell>
                 <TableCell className="text-right font-bold text-amber-600 dark:text-amber-400">
                   {p.efppm?.toFixed(1) || "—"}
+                  {p.efppm > 0 && p.exp_matches != null && (
+                    <div className="text-[10px] font-normal text-muted-foreground whitespace-nowrap">
+                      {fmtGames(p.exp_matches)}g · {Math.round(p.efppm * p.exp_matches)} pts
+                    </div>
+                  )}
                 </TableCell>
                 <TableCell className="text-right font-bold">
                   <div className="flex flex-col items-end">

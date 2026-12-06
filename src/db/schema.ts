@@ -328,6 +328,10 @@ export const auctionPool = sqliteTable(
     valExpected: real("val_expected"),
     valCeiling: real("val_ceiling"),
     efppm: real("efppm"), // Expected Fantasy Points Per Match
+    // Games the engine expects this player to play (squad position, capped by confirmed absences).
+    // Written on every re-value; the board shows efppm × exp_matches as the tour total, which is what
+    // decides best-N-of-M (a 6-game player's tour total, not his per-game number, is what counts).
+    expMatches: real("exp_matches"),
     bowlOversAvg: real("bowl_overs_avg"), // Avg bowling overs per match (informational)
     priceManual: integer("price_manual").default(0), // 1 if user manually set the price
     riskNote: text("risk_note"), // free-text risk reason (foreign slot clash, injury, bench risk, etc.)

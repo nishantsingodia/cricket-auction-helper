@@ -465,6 +465,14 @@ format the series are played in.
 
 ## Valuation model (BBL|16 2026-27, men's franchise) — quick reference
 
+**Best-N auctions price on points ABOVE THE ₹1 LEVEL** (6 Dec 2026): value = (season value − the average
+season value of the board's ₹1 band inside the top N) × C/VC premium. Proportional pricing made near-₹1
+players cost ₹7–9 (Konstas ₹8 for ~45 points over a ₹1 starter) and left stars cheap. The C/VC premium's
+extra is also scaled by games share (expected games ÷ a full season) in BOTH armband branches, for every
+format — a 6-game Jamie Overton (63 FP) had been taking a full premium (₹9). The engine now writes
+`auction_pool.exp_matches` (column added by hand on local + Turso, no migration file) and the board shows
+`FP · games · tour total`. Auctions without counting_picks keep proportional pricing.
+
 **Best-N-of-M scoring is a per-AUCTION setting** (`auctions.counting_picks`, NULL = every pick counts;
 "Best N count" on the create form; PATCH `/api/auction/[id]` accepts it, then re-run `/api/auction/start`).
 5-way WBBL/BBL = 16 of 20; P&N BBL (auction 57) = 40 of 45. The engine prices the non-counting share

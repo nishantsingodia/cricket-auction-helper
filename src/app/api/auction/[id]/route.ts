@@ -39,7 +39,7 @@ export async function GET(
       .prepare(
         `SELECT ap.id as pool_id, ap.player_id, ap.base_price, ap.status,
                 ap.sold_to_participant, ap.sold_price, ap.sold_at, ap.ipl_team, ap.squad_number,
-                ap.efppm, ap.val_floor, ap.val_expected, ap.val_ceiling, ap.bowl_overs_avg, ap.availability, ap.risk_note,
+                ap.efppm, ap.exp_matches, ap.val_floor, ap.val_expected, ap.val_ceiling, ap.bowl_overs_avg, ap.availability, ap.risk_note,
                 p.name, p.country, p.role, p.bat_style, p.bowl_style, p.is_overseas,
                 cs.bat_matches as matches, cs.bat_runs as runs, cs.bat_avg, cs.bat_sr,
                 cs.bat_50s as fifties, cs.bat_100s as hundreds, cs.bat_6s as sixes,

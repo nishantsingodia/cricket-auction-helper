@@ -1023,6 +1023,11 @@ export async function recalculateValuations(
     efppm: number;
     seasonValue: number;
     bowlOversAvg: number | null;
+    expectedMatches: number;
+    // seasonValue BEFORE the C/VC premium — the best-N pricing measures value above the ₹1 level
+    // on this and applies the premium afterwards.
+    baseValue?: number;
+    premium?: number;
   }> = [];
 
   // Data-driven per-role scale factors for the Hundred (measured this run from HUN vs T20I at the
@@ -1275,7 +1280,7 @@ export async function recalculateValuations(
         ? bowlOversMap.get(p.player_id) ?? null
         : null;
 
-    results.push({ id: p.id, efppm: finalEfppm, seasonValue, bowlOversAvg });
+    results.push({ id: p.id, efppm: finalEfppm, seasonValue, bowlOversAvg, expectedMatches });
   }
 
   // --- Budget-balanced pricing ---
@@ -1300,6 +1305,13 @@ export async function recalculateValuations(
   ].sort((a, b) => b.efppm - a.efppm);
 
   const premiumById = new Map<number, number>();
+  // The premium's EXTRA is scaled by each player's share of a full season's games. A captain's
+  // multiplier only earns while he is playing, so a 6-of-10-game player is worth ~60% of the
+  // armband bonus his per-game number suggests. Ranking stays on EFPPM (sold players consume ranks
+  // by EFPPM), but before this scaling a part-timer with a big per-game number collected a full
+  // premium: BBL|16 Jamie Overton (63 FP, ~6 games, no finals) was priced ₹9 for a ~360-point tour.
+  const fullSeasonGames = Math.max(1e-9, ...sorted.map((s) => s.expectedMatches));
+  const gamesShare = new Map(sorted.map((s) => [s.id, Math.min(1, s.expectedMatches / fullSeasonGames)]));
   if (changesAllowed > 0) {
     // Movable-armband model (in-tournament C/VC changes allowed). Base points always
     // accrue for every game a player features; only the ×2 / ×1.5 multiplier moves. So
@@ -1319,19 +1331,23 @@ export async function recalculateValuations(
     for (let i = 0; i < ranked.length && i < premiumBand; i++) {
       const r = ranked[i];
       if (r.id < 0) continue; // sold player consumes its rank — no cascade
-      premiumById.set(r.id, 1 + (peakPremium - 1) * ((premiumBand - i) / premiumBand));
+      premiumById.set(
+        r.id,
+        1 + (peakPremium - 1) * ((premiumBand - i) / premiumBand) * (gamesShare.get(r.id) ?? 1)
+      );
     }
   } else {
     // Fixed-armband model (default): hard C/VC tiers.
     for (let i = 0; i < ranked.length && i < totalCSlots + totalVCSlots; i++) {
       const r = ranked[i];
       if (r.id < 0) continue; // sold player consumes the slot — no cascade
-      premiumById.set(r.id, i < totalCSlots ? 1.8 : 1.35);
+      premiumById.set(r.id, 1 + ((i < totalCSlots ? 1.8 : 1.35) - 1) * (gamesShare.get(r.id) ?? 1));
     }
   }
   for (const s of sorted) {
-    const mult = premiumById.get(s.id);
-    if (mult) s.seasonValue *= mult;
+    s.baseValue = s.seasonValue;
+    s.premium = premiumById.get(s.id) ?? 1;
+    s.seasonValue *= s.premium;
   }
 
   // Normalize over what's ACTUALLY LEFT, not the full pool — otherwise prices
@@ -1366,14 +1382,30 @@ export async function recalculateValuations(
 
   const baseBudget = baseSlots * 1; // 1 Cr each for base-price players
   const realBudget = Math.max(0, remainingMoney - baseBudget);
-  const realTotal = realPlayers.reduce((s, v) => s + v.seasonValue, 0);
+
+  // BEST-N auctions price on points ABOVE THE ₹1 LEVEL, not on raw points. With best 40 of 45 (or
+  // 16 of 20) the board's ₹1 band still scores — BBL|16 P&N: Shaw / Davies / Chohan at ₹1 project
+  // ~360 points — so what a pick is really worth is how far he clears what a ₹1 buy gets you.
+  // Pricing on raw points (proportional) made a 408-point Konstas ₹8 when he is ~45 points better
+  // than a ₹1 starter, and left the stars cheap. The ₹1 level is the AVERAGE base value of the
+  // floor band (the players this board prices at ₹1 inside the top N): it mixes ₹1 starters with
+  // ₹1 long shots, which is what a late ₹1 buy actually is. The C/VC premium then multiplies the
+  // above-floor value, so the armband bonus is also measured against a replacement.
+  // Auctions without a best-N rule keep proportional pricing (unchanged).
+  const priceAboveFloor = countingPicks != null && playersPerFriend > countingPicks && basePlayers.length > 0;
+  const floorLevel = priceAboveFloor
+    ? basePlayers.reduce((s, v) => s + (v.baseValue ?? v.seasonValue), 0) / basePlayers.length
+    : 0;
+  const pricingValue = (v: (typeof sorted)[number]) =>
+    priceAboveFloor ? Math.max(0, (v.baseValue ?? v.seasonValue) - floorLevel) * (v.premium ?? 1) : v.seasonValue;
+  const realTotal = realPlayers.reduce((s, v) => s + pricingValue(v), 0);
 
   // Build price map — whole numbers, no floor/ceiling multipliers
   const priceMap = new Map<number, { expected: number; floor: number; ceiling: number }>();
 
   for (const v of realPlayers) {
     const expected = Math.max(Math.round(
-      realTotal > 0 ? (v.seasonValue / realTotal) * realBudget : 0
+      realTotal > 0 ? (pricingValue(v) / realTotal) * realBudget : 0
     ), 2);
     priceMap.set(v.id, { expected, floor: expected, ceiling: expected });
   }
@@ -1397,13 +1429,13 @@ export async function recalculateValuations(
     // Prepared from `tx` so the writes actually run INSIDE the transaction.
     const updateStmt = tx.prepare(`
     UPDATE auction_pool
-    SET efppm = ?, val_floor = ?, val_expected = ?, val_ceiling = ?, bowl_overs_avg = ?
+    SET efppm = ?, val_floor = ?, val_expected = ?, val_ceiling = ?, bowl_overs_avg = ?, exp_matches = ?
     WHERE id = ?
   `);
 
     const updateManualStmt = tx.prepare(`
     UPDATE auction_pool
-    SET efppm = ?, bowl_overs_avg = ?
+    SET efppm = ?, bowl_overs_avg = ?, exp_matches = ?
     WHERE id = ?
   `);
 
@@ -1413,6 +1445,7 @@ export async function recalculateValuations(
         await updateManualStmt.run(
           Math.round(v.efppm * 100) / 100,
           v.bowlOversAvg !== null ? Math.round(v.bowlOversAvg * 10) / 10 : null,
+          Math.round(v.expectedMatches * 100) / 100,
           v.id
         );
       } else {
@@ -1423,6 +1456,7 @@ export async function recalculateValuations(
           Math.round(price.expected * 100) / 100,
           Math.round(price.ceiling * 100) / 100,
           v.bowlOversAvg !== null ? Math.round(v.bowlOversAvg * 10) / 10 : null,
+          Math.round(v.expectedMatches * 100) / 100,
           v.id
         );
       }
