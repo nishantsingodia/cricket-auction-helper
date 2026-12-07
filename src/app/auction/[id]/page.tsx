@@ -113,6 +113,7 @@ interface AuctionData {
 interface TourConsensus {
   lean: "batting" | "bowling" | "balanced";
   marginPct: number;
+  basis?: "points" | "role"; // "points" = Dream11 batting vs bowling points (T20 tours)
   batFp: number | null;
   bowlFp: number | null;
   matches: number;
@@ -537,9 +538,9 @@ export default function AuctionPage() {
             const { lean, marginPct, batFp, bowlFp, matches } = tourConsensus;
             const meta =
               lean === "bowling"
-                ? { cls: "border-emerald-500/50 text-emerald-500", txt: `Bowlers +${marginPct}%`, emoji: "🎳" }
+                ? { cls: "border-emerald-500/50 text-emerald-500", txt: `${tourConsensus.basis === "points" ? "Bowling" : "Bowlers"} +${marginPct}%`, emoji: "🎳" }
                 : lean === "batting"
-                ? { cls: "border-red-500/50 text-red-500", txt: `Batters +${marginPct}%`, emoji: "🏏" }
+                ? { cls: "border-red-500/50 text-red-500", txt: `${tourConsensus.basis === "points" ? "Batting" : "Batters"} +${marginPct}%`, emoji: "🏏" }
                 : { cls: "border-amber-500/50 text-amber-500", txt: "Balanced", emoji: "⚖️" };
             const clickable = hasVenueView;
             return (
@@ -547,7 +548,7 @@ export default function AuctionPage() {
                 type="button"
                 disabled={!clickable}
                 onClick={() => clickable && setSelectedVenue("__ALL__")}
-                title={`Tour lean (${tourConsensus.formats.join("+")} history, ${matches} matches): bat ${batFp} vs bowl ${bowlFp} avg fantasy pts.${clickable ? " Click for the venue breakdown." : ""}`}
+                title={`Tour lean (${tourConsensus.formats.join("+")} history, ${matches} matches): ${tourConsensus.basis === "points" ? `batting ${batFp} vs bowling ${bowlFp} Dream11 points per match` : `bat ${batFp} vs bowl ${bowlFp} avg fantasy pts`}.${clickable ? " Click for the venue breakdown." : ""}`}
                 className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-2 min-h-[40px] md:py-1 md:min-h-0 text-xs font-medium ${meta.cls} ${clickable ? "hover:bg-foreground/5 cursor-pointer" : "cursor-default"}`}
               >
                 <span aria-hidden>{meta.emoji}</span>

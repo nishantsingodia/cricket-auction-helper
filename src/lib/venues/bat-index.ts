@@ -10,6 +10,12 @@
 // tell me which grounds favour bat or ball, and by how much, and let me judge it myself.
 //
 // DEFINITION:  batIndex = avg batting FP ÷ avg bowling FP at that ground.
+//   basis "t20" (every T20 tour since 7 Dec 2026): TOTAL Dream11 batting points ÷ TOTAL Dream11
+//   bowling points at the ground, T20-rule matches only — a split by what the points were earned
+//   FOR, not by who earned them (src/lib/venues/discipline-points.ts). Neutral is a natural 1.0
+//   there, so the agreed >1.05 / >=0.95 cut-offs in venueTypeFromBatIndex read literally.
+//   basis "white" (Hundred / ODI tours) and "red" (Tests) keep the original role split below:
+//   avg FP of non-bowlers ÷ avg FP of specialist bowlers.
 //
 // Why the RATIO and not "this ground's scoring vs the league average": fantasy points are not
 // zero-sum between disciplines. A high-action ground (short boundaries, collapses → lots of runs AND
@@ -31,6 +37,7 @@
 
 import { sqlite } from "@/db";
 import { canonicalVenue } from "@/lib/registry/venues";
+import { BAT_PTS_SQL, BOWL_PTS_SQL } from "@/lib/venues/discipline-points";
 
 // The women's leagues (WBBL / WPL / WCPL) are women-only codes, so listing them changes nothing for
 // a men's read. Before 26 Oct 2026 they were missing, and women's grounds were read on T20Is + the
@@ -45,12 +52,19 @@ export const BAT_INDEX_FORMATS = [
 // thinner sample, which the wider windows below absorb.
 export const BAT_INDEX_RED_FORMATS = ["TEST"] as const;
 
+// T20 TOURS (basis "t20", 7 Dec 2026): T20-rule matches only — no Hundred (100-ball, different
+// scoring), Blast excluded as in the white list — and the index is TOTAL batting points ÷ TOTAL
+// bowling points (Dream11 T20 rules; src/lib/venues/discipline-points.ts), not the role split.
+export const BAT_INDEX_T20_FORMATS = [
+  "CPL", "IPL", "BBL", "PSL", "LPL", "SA20", "ILT20", "MLC", "T20", "WBBL", "WPL", "WCPL",
+] as const;
+
 /**
  * Which cricket the index is measured on. A ground's red-ball character is a different physical
  * question from its white-ball character — a September Lord's Test pitch behaves nothing like a
  * T20 there — so the two cannot share one number.
  */
-export type BatIndexBasis = "white" | "red";
+export type BatIndexBasis = "white" | "red" | "t20";
 
 export type BatIndexSource = "2yr" | "3yr" | "4yr" | "5yr" | "neutral";
 
@@ -75,6 +89,11 @@ interface BasisConfig {
 const BASIS: Record<BatIndexBasis, BasisConfig> = {
   white: {
     formats: BAT_INDEX_FORMATS,
+    recentMonths: 24, recentMin: 15, recentLabel: "2yr",
+    wideMonths: 48, wideMin: 5, wideLabel: "4yr",
+  },
+  t20: {
+    formats: BAT_INDEX_T20_FORMATS,
     recentMonths: 24, recentMin: 15, recentLabel: "2yr",
     wideMonths: 48, wideMin: 5, wideLabel: "4yr",
   },
@@ -120,7 +139,17 @@ async function readWindows(
   const inWindow = (months: number) => `mp.match_date >= date('now', '-${months} months')`;
   // NOTE the inner CASE keeps the original `WHEN p.role = 'BOWL' THEN … ELSE …` shape rather than
   // `p.role != 'BOWL'`: role can be NULL, and a NULL role must keep landing on the BATTING side.
-  const cols = (prefix: string, months: number) => `
+  // basis "t20": bat_sum / bowl_sum are TOTAL Dream11 batting / bowling points, and bat_n / bowl_n
+  // are the match count — so ratioOf() gives bat_sum ÷ bowl_sum, and batFp / bowlFp read as points
+  // per match (both sides). Every aggregate is still a SUM or COUNT(DISTINCT), so folding raw
+  // spellings onto a ground stays exact (one match is stored under one spelling).
+  const t20Cols = (prefix: string, months: number) => `
+         SUM(CASE WHEN ${inWindow(months)} THEN ${BAT_PTS_SQL} ELSE 0 END) AS ${prefix}bat_sum,
+         COUNT(DISTINCT CASE WHEN ${inWindow(months)} THEN mp.match_id END) AS ${prefix}bat_n,
+         SUM(CASE WHEN ${inWindow(months)} THEN ${BOWL_PTS_SQL} ELSE 0 END) AS ${prefix}bowl_sum,
+         COUNT(DISTINCT CASE WHEN ${inWindow(months)} THEN mp.match_id END) AS ${prefix}bowl_n,
+         COUNT(DISTINCT CASE WHEN ${inWindow(months)} THEN mp.match_id END) AS ${prefix}matches`;
+  const roleCols = (prefix: string, months: number) => `
          SUM(CASE WHEN ${inWindow(months)} THEN (CASE WHEN p.role = 'BOWL' THEN 0 ELSE mp.fantasy_points END) ELSE 0 END) AS ${prefix}bat_sum,
          SUM(CASE WHEN ${inWindow(months)} THEN (CASE WHEN p.role = 'BOWL' THEN 0 ELSE 1 END) ELSE 0 END) AS ${prefix}bat_n,
          SUM(CASE WHEN ${inWindow(months)} THEN (CASE WHEN p.role = 'BOWL' THEN mp.fantasy_points ELSE 0 END) ELSE 0 END) AS ${prefix}bowl_sum,
@@ -130,8 +159,8 @@ async function readWindows(
   const rows = await sqlite
     .prepare(
       `SELECT mp.venue_name AS venue,
-${cols("r_", RECENT_MONTHS)},
-${cols("w_", WIDE_MONTHS)}
+${(basis === "t20" ? t20Cols : roleCols)("r_", RECENT_MONTHS)},
+${(basis === "t20" ? t20Cols : roleCols)("w_", WIDE_MONTHS)}
        FROM match_performances mp
        JOIN players p ON p.id = mp.player_id
        WHERE mp.format IN (${fmt})
@@ -357,7 +386,7 @@ export function venueTypeFromBatIndex(
  * Report both. The grounds worth noticing are the ones where the two disagree — e.g. Providence at
  * 0.886 pays bowlers more in absolute terms yet is completely ordinary for a ground.
  */
-export function describeBatIndex(batIndex: number, median: number): {
+export function describeBatIndex(batIndex: number, median: number, basis: BatIndexBasis = "white"): {
   favours: "batting" | "bowling" | "neutral"; // relative to other grounds
   pct: number; // distance from the median, %
   whoEarnsMore: "batters" | "bowlers"; // absolute, at this ground
@@ -369,9 +398,15 @@ export function describeBatIndex(batIndex: number, median: number): {
   const pct = Math.round(Math.abs(rel) * 100);
   const batAhead = batIndex >= 1;
   const earnsMorePct = Math.round(Math.abs(batAhead ? batIndex - 1 : 1 / batIndex - 1) * 100);
-  const absoluteLabel = batAhead
-    ? `Batters earn ${earnsMorePct}% more here`
-    : `Bowlers earn ${earnsMorePct}% more here`;
+  // "t20" is a points split (batting points vs bowling points), not a people split, so it says so.
+  const absoluteLabel =
+    basis === "t20"
+      ? batAhead
+        ? `Batting earns ${earnsMorePct}% more points than bowling here`
+        : `Bowling earns ${earnsMorePct}% more points than batting here`
+      : batAhead
+      ? `Batters earn ${earnsMorePct}% more here`
+      : `Bowlers earn ${earnsMorePct}% more here`;
 
   // PRIMARY label = the absolute reading (who scores more here). SECONDARY = how it compares to
   // other grounds. Primary first because "bowlers earn 13% more here" is the fact you act on.

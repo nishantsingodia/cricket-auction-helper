@@ -303,6 +303,12 @@ there is **no franchise league season** to anchor Score 1 on, so the IPL-style
   tours.
 
 ### Venue classification — READ THIS before trusting venue numbers
+> **T20 tours (since 7 Dec 2026, user's call): the ground label / Bat Index / tour lean use Dream11
+> BATTING points ÷ BOWLING points over T20 matches only** (Bat Index basis `"t20"`,
+> `src/lib/venues/discipline-points.ts`; SQL reproduces every stored T20 FP exactly). Split by what
+> points were earned FOR, not by player role, so 1.0 is a real neutral and the cut-offs
+> (>1.05 bat / >=0.95 balanced / else bowl) read literally. The Hundred, ODI and Test tours keep the
+> role split. Display only — venue affects no price since 5 Aug 2026.
 The venue factor classifies each ground `bat_road / balanced / bowl_friendly`.
 Three things that are easy to get wrong (all bit us on the India-England setup):
 1. **Classify on Batting FP vs Bowling FP, NOT blended "Avg FP."** The signal is

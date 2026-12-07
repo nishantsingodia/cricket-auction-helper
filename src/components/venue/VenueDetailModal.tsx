@@ -80,9 +80,12 @@ interface VenueData {
   neutral: boolean;
   gender: "male" | "female";
   venueFormats: string[];
+  // "t20" = Dream11 batting points ÷ bowling points over T20 matches (T20 tours); else role split.
+  batBowlBasis?: "white" | "red" | "t20";
   consensus: {
     lean: "batting" | "bowling" | "balanced";
     marginPct: number;
+    basis?: "points" | "role";
     batFp: number | null;
     bowlFp: number | null;
     matches: number;
@@ -199,17 +202,28 @@ export function VenueDetailModal({
                   ) : (
                     <>
                       <span className={data.consensus.lean === "bowling" ? "text-emerald-400" : "text-red-400"}>
-                        favour {data.consensus.lean === "bowling" ? "BOWLERS" : "BATTERS"}
+                        favour{" "}
+                        {data.consensus.basis === "points"
+                          ? data.consensus.lean === "bowling" ? "BOWLING" : "BATTING"
+                          : data.consensus.lean === "bowling" ? "BOWLERS" : "BATTERS"}
                       </span>{" "}
                       by ~{data.consensus.marginPct}%
                     </>
                   )}
                 </div>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Across this tour&apos;s grounds, {data.consensus.lean === "bowling" ? "bowlers" : "batters"} average more fantasy points
-                  {" "}(bat {data.consensus.batFp} vs bowl {data.consensus.bowlFp} avg FP, {data.consensus.matches} matches).
-                  Same bat-FP ÷ bowl-FP read EFPPM uses — spend accordingly.
-                </p>
+                {data.consensus.basis === "points" ? (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    In this tour&apos;s format, {data.consensus.lean === "bowling" ? "bowling" : "batting"} earns more Dream11 points
+                    {" "}(batting {data.consensus.batFp} vs bowling {data.consensus.bowlFp} points per match, {data.consensus.matches} matches since 2020).
+                    Reporting only — venue doesn&apos;t change any price.
+                  </p>
+                ) : (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Across this tour&apos;s grounds, {data.consensus.lean === "bowling" ? "bowlers" : "batters"} average more fantasy points
+                    {" "}(bat {data.consensus.batFp} vs bowl {data.consensus.bowlFp} avg FP, {data.consensus.matches} matches).
+                    Reporting only — venue doesn&apos;t change any price.
+                  </p>
+                )}
               </div>
             )}
 
@@ -280,15 +294,18 @@ export function VenueDetailModal({
                   {venue.whoEarnsMore && venue.earnsMorePct != null && (
                     <p className="mt-1 text-xs text-foreground">
                       <span className="font-medium">
-                        {venue.whoEarnsMore === "batters" ? "Batters" : "Bowlers"} earn {venue.earnsMorePct}% more here
+                        {data.batBowlBasis === "t20"
+                          ? `${venue.whoEarnsMore === "batters" ? "Batting" : "Bowling"} earns ${venue.earnsMorePct}% more points than ${venue.whoEarnsMore === "batters" ? "bowling" : "batting"} here`
+                          : `${venue.whoEarnsMore === "batters" ? "Batters" : "Bowlers"} earn ${venue.earnsMorePct}% more here`}
                       </span>
                       {venue.vsAverageLabel ? <span className="text-muted-foreground"> — {venue.vsAverageLabel}</span> : null}
                     </p>
                   )}
                   <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-                    batting-FP ÷ bowling-FP at this ground. Read it against the median, not 1.0 —
-                    bowlers out-earn batters at ~76% of grounds because a wicket is 30 points.
-                    Reporting only: venue does not affect any price.
+                    {data.batBowlBasis === "t20"
+                      ? "Dream11 batting points ÷ bowling points at this ground, T20 matches only. 1.0 = even: above 1.05 is bat-friendly, below 0.95 bowl-friendly."
+                      : "batting-FP ÷ bowling-FP at this ground. Read it against the median, not 1.0 — bowlers out-earn batters at ~76% of grounds because a wicket is 30 points."}
+                    {" "}Reporting only: venue does not affect any price.
                     {venue.batIndexMatches != null && venue.batIndexMatches < 12
                       ? " Thin sample — treat the direction as real and the size as soft."
                       : ""}

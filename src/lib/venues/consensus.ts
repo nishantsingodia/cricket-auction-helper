@@ -1,9 +1,11 @@
 // Tour-level bat-vs-bowl "general stats" — the always-visible auction-header signal that says, for
 // THIS tour's format, whether history rewards batting or bowling and by how much. Works for EVERY
-// tour (not just the venue-model ones) because it's scoped by format + gender, not by ground. Same
-// batter-FP ÷ bowler-FP read the EFPPM venue factor uses, pooled across the tour's format history.
+// tour (not just the venue-model ones) because it's scoped by format + gender, not by ground.
+// T20 tours: Dream11 batting points ÷ bowling points (7 Dec 2026); Hundred / ODI tours: the role split
+// (batter/keeper FP vs bowler FP). Reporting only — venue affects no price since 5 Aug 2026.
 
 import { sqlite } from "@/db";
+import { BAT_PTS_SQL, BOWL_PTS_SQL, T20_RULE_FORMATS } from "@/lib/venues/discipline-points";
 import { WOMENS_T20_WC_2026_NAME } from "@/lib/squads/womens-t20-wc-2026";
 import { IND_VS_ENG_T20_2026_NAME } from "@/lib/squads/ind-vs-eng-t20-2026";
 import { ENG_SL_IND_AFG_T20_2026_NAME } from "@/lib/squads/eng-sl-ind-afg-t20-2026";
@@ -57,8 +59,11 @@ export function getTourStatScope(name: string): TourStatScope | null {
 export interface TourConsensus {
   lean: "batting" | "bowling" | "balanced";
   marginPct: number; // how much the favoured discipline out-scores the other, %
-  batFp: number | null; // avg batter/keeper fantasy points
-  bowlFp: number | null; // avg bowler fantasy points
+  // basis "points" (T20 tours, 7 Dec 2026): batFp / bowlFp = Dream11 batting / bowling points per
+  // match. basis "role" (Hundred / ODI tours): avg FP of a batter/keeper vs a specialist bowler.
+  basis: "points" | "role";
+  batFp: number | null;
+  bowlFp: number | null;
   matches: number;
   formats: string[];
   gender: "male" | "female";
@@ -66,11 +71,18 @@ export interface TourConsensus {
 
 export async function computeTourConsensus(scope: TourStatScope): Promise<TourConsensus> {
   const fmt = scope.formats.map(() => "?").join(",");
+  // T20 tours (every format on Dream11 T20 rules) read batting points ÷ bowling points; the Hundred
+  // and ODI tours keep the role split. See src/lib/venues/discipline-points.ts.
+  const points = scope.formats.every((f) => (T20_RULE_FORMATS as readonly string[]).includes(f));
+  const measure = points
+    ? `SUM(${BAT_PTS_SQL}) * 1.0 / COUNT(DISTINCT mp.match_id) AS bat_fp,
+         SUM(${BOWL_PTS_SQL}) * 1.0 / COUNT(DISTINCT mp.match_id) AS bowl_fp,`
+    : `AVG(CASE WHEN p.role IN ('BAT','WK') THEN mp.fantasy_points END) AS bat_fp,
+         AVG(CASE WHEN p.role = 'BOWL' THEN mp.fantasy_points END) AS bowl_fp,`;
   const row = await sqlite
     .prepare(
       `SELECT
-         AVG(CASE WHEN p.role IN ('BAT','WK') THEN mp.fantasy_points END) AS bat_fp,
-         AVG(CASE WHEN p.role = 'BOWL' THEN mp.fantasy_points END) AS bowl_fp,
+         ${measure}
          COUNT(DISTINCT mp.match_id) AS matches
        FROM match_performances mp
        JOIN players p ON mp.player_id = p.id
@@ -91,6 +103,7 @@ export async function computeTourConsensus(scope: TourStatScope): Promise<TourCo
   return {
     lean,
     marginPct,
+    basis: points ? "points" : "role",
     batFp: b != null ? Math.round(b * 10) / 10 : null,
     bowlFp: w != null ? Math.round(w * 10) / 10 : null,
     matches: row.matches,

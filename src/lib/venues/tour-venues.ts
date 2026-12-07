@@ -311,6 +311,9 @@ export interface TourVenueContext {
   // a second full scan of match_performances, i.e. a whole extra network round-trip on Turso.
   // Same object, same numbers; NOT serialized into any API response.
   batIndexByGround?: Map<string, BatIndexEntry>;
+  // Which Bat Index the context was built on. "t20" (T20 tours, since 7 Dec 2026) = Dream11 batting
+  // points ÷ bowling points over T20 matches only; absent/"white" = the role split; "red" = Tests.
+  batIndexBasis?: BatIndexBasis;
 }
 
 // Decorates each venue with its Bat Index (reporting only — it never affects a price).
@@ -321,12 +324,14 @@ async function withBatIndex(
   // Lord's as if it were a Test Lord's, which is worse than showing nothing at all.
   basis: BatIndexBasis = "white"
 ): Promise<{
+  batIndexBasis: BatIndexBasis;
   venues: TourVenue[];
   batIndexMedian: number;
   batIndexByGround: Map<string, BatIndexEntry>;
 }> {
   const { byGround, median } = await computeBatIndex(gender, basis);
   return {
+    batIndexBasis: basis,
     median,
     batIndexMedian: median,
     // handed back so callers can reuse this computation rather than repeat the scan
@@ -346,10 +351,11 @@ async function withBatIndex(
         batIndexMatches: e.matches,
         batIndexSource: e.source,
         batIndexLabel:
-          e.source === "neutral" ? "No usable sample" : describeBatIndex(e.batIndex, median).label,
+          e.source === "neutral" ? "No usable sample" : describeBatIndex(e.batIndex, median, basis).label,
       };
     }),
   } as {
+    batIndexBasis: BatIndexBasis;
     venues: TourVenue[];
     batIndexMedian: number;
     median: number;
@@ -426,7 +432,7 @@ export async function getTourVenueContext(tournamentName: string): Promise<TourV
       venueFormats: ["LPL", "T20"],
       venueWindowMonths: 60,
       // Only the 3 league grounds carry a per-team schedule; Premadasa is a playoffs-only venue.
-      ...(await (async () => { const d = await withBatIndex(LPL_VENUES.map((v) => ({ canonical: v.canonical, variants: v.variants, type: v.type })), "male"); return { venues: d.venues, batIndexMedian: d.batIndexMedian, batIndexByGround: d.batIndexByGround }; })()),
+      ...(await (async () => { const d = await withBatIndex(LPL_VENUES.map((v) => ({ canonical: v.canonical, variants: v.variants, type: v.type })), "male", "t20"); return { venues: d.venues, batIndexMedian: d.batIndexMedian, batIndexByGround: d.batIndexByGround, batIndexBasis: d.batIndexBasis }; })()),
       teamSchedule: LPL_TEAM_SCHEDULE,
       homeOf,
     };
@@ -437,7 +443,8 @@ export async function getTourVenueContext(tournamentName: string): Promise<TourV
     // Read on WOMEN'S white-ball data — never the men's BBL read of the same ground.
     const d = await withBatIndex(
       WBBL_VENUES.map((v) => ({ canonical: v.canonical, variants: v.variants, type: v.type })),
-      "female"
+      "female",
+      "t20"
     );
     return {
       tour: tournamentName,
@@ -448,6 +455,7 @@ export async function getTourVenueContext(tournamentName: string): Promise<TourV
       venues: d.venues,
       batIndexMedian: d.batIndexMedian,
       batIndexByGround: d.batIndexByGround,
+      batIndexBasis: d.batIndexBasis,
       teamSchedule: WBBL_TEAM_SCHEDULE,
       homeOf: WBBL_HOME,
     };
@@ -458,7 +466,8 @@ export async function getTourVenueContext(tournamentName: string): Promise<TourV
     // Canberra, Coffs Harbour...). Read on MEN'S data — never the WBBL read of the same ground.
     const d = await withBatIndex(
       BBL_VENUES.map((v) => ({ canonical: v.canonical, variants: v.variants, type: v.type })),
-      "male"
+      "male",
+      "t20"
     );
     return {
       tour: tournamentName,
@@ -469,6 +478,7 @@ export async function getTourVenueContext(tournamentName: string): Promise<TourV
       venues: d.venues,
       batIndexMedian: d.batIndexMedian,
       batIndexByGround: d.batIndexByGround,
+      batIndexBasis: d.batIndexBasis,
       teamSchedule: BBL_TEAM_SCHEDULE,
       homeOf: BBL_HOME,
     };
@@ -492,7 +502,7 @@ export async function getTourVenueContext(tournamentName: string): Promise<TourV
       gender: "male",
       venueFormats: ["CPL", "T20"],
       venueWindowMonths: 60,
-      ...(await (async () => { const d = await withBatIndex(CPL_VENUES.map((v) => ({ canonical: v.canonical, variants: v.variants, type: v.type })), "male"); return { venues: d.venues, batIndexMedian: d.batIndexMedian, batIndexByGround: d.batIndexByGround }; })()),
+      ...(await (async () => { const d = await withBatIndex(CPL_VENUES.map((v) => ({ canonical: v.canonical, variants: v.variants, type: v.type })), "male", "t20"); return { venues: d.venues, batIndexMedian: d.batIndexMedian, batIndexByGround: d.batIndexByGround, batIndexBasis: d.batIndexBasis }; })()),
       // Mirror the engine: honour CPL_VENUE_BASIS so the header chip never disagrees with valuations.
       teamSchedule:
         CPL_VENUE_BASIS === "tournament"
@@ -518,7 +528,8 @@ export async function getTourVenueContext(tournamentName: string): Promise<TourV
     const indSched = sched("IND v WI");
     const d = await withBatIndex(
       PAK_SL_IND_WI_T20_VENUES.map((v) => ({ canonical: v.canonical, variants: v.variants, type: v.type })),
-      "male"
+      "male",
+      "t20"
     );
     return {
       tour: tournamentName,
@@ -531,6 +542,7 @@ export async function getTourVenueContext(tournamentName: string): Promise<TourV
       venues: d.venues,
       batIndexMedian: d.batIndexMedian,
       batIndexByGround: d.batIndexByGround,
+      batIndexBasis: d.batIndexBasis,
       teamSchedule: { PAK: pakSched, SL: pakSched, IND: indSched, WI: indSched },
       homeOf: { PAK: "Rawalpindi Cricket Stadium", SL: null, IND: null, WI: null },
     };
@@ -569,12 +581,14 @@ export async function getTourVenueContext(tournamentName: string): Promise<TourV
             variants: v.variants,
             type: v.type,
           })),
-          "male"
+          "male",
+          "t20"
         );
         return {
           venues: d.venues,
           batIndexMedian: d.batIndexMedian,
           batIndexByGround: d.batIndexByGround,
+          batIndexBasis: d.batIndexBasis,
         };
       })()),
       teamSchedule: {

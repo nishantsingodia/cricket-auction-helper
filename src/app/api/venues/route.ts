@@ -10,6 +10,7 @@ import { BOWLER_STYLE, classifyBowlStyle } from "@/lib/venues/bowler-styles";
 import { getTourStatScope, computeTourConsensus } from "@/lib/venues/consensus";
 import { computeBatIndex, describeBatIndex, venueTypeFromBatIndex } from "@/lib/venues/bat-index";
 import { canonicalVenue } from "@/lib/registry/venues";
+import { BAT_PTS_SQL, BOWL_PTS_SQL, T20_RULE_FORMATS } from "@/lib/venues/discipline-points";
 
 // GET /api/venues?tour=<tournament_name>
 // Returns per-ground behavior for a tour's venues: the Bat Index and its class, data-derived stats from match_performances (bat/bowl FP, boundaries, wickets,
@@ -30,6 +31,7 @@ export async function GET(request: NextRequest) {
     }
 
     const fmtPlaceholders = ctx.venueFormats.map(() => "?").join(",");
+    const T20_FMTS = T20_RULE_FORMATS.map((f) => `'${f}'`).join(",");
     // Descriptive "how it plays" stats (innings scores, boundaries, wickets, spin/pace split) use a
     // long 2020-onward window, because those are texture and want the biggest sample available.
     const SINCE = "2020-01-01";
@@ -41,10 +43,13 @@ export async function GET(request: NextRequest) {
     // Venue no longer affects any price, so this is purely a reporting surface.
     // PERF: reuse the Bat Index getTourVenueContext() already computed (it decorates ctx.venues from
     // exactly this map) rather than re-scanning match_performances. Same object, same numbers.
+    // T20 tours read the "t20" basis (Dream11 batting points ÷ bowling points, T20 matches only);
+    // the Hundred / ODI / Test tours keep the role split. See src/lib/venues/discipline-points.ts.
+    const batBasis = ctx.batIndexBasis ?? "white";
     const { byGround: batIdx, median: batIdxMedian } =
       ctx.batIndexByGround
         ? { byGround: ctx.batIndexByGround, median: ctx.batIndexMedian ?? 1.0 }
-        : await computeBatIndex(ctx.gender);
+        : await computeBatIndex(ctx.gender, batBasis);
 
     // Tour-level bat vs bowl consensus — the SAME number shown on the auction header chip
     // (shared helper, scoped by the tour's format+gender), so the two never disagree.
@@ -65,6 +70,11 @@ export async function GET(request: NextRequest) {
         sql: `SELECT
              AVG(CASE WHEN p.role IN ('BAT','WK') THEN mp.fantasy_points END) AS bat_fp,
              AVG(CASE WHEN p.role = 'BOWL' THEN mp.fantasy_points END) AS bowl_fp,
+             -- t20 basis fallback (no usable Bat Index): batting / bowling points per match,
+             -- T20-rule rows only, so a Hundred row in a pooled tour can't be scored on T20 rules.
+             SUM(CASE WHEN mp.format IN (${T20_FMTS}) THEN ${BAT_PTS_SQL} END) AS bat_pts,
+             SUM(CASE WHEN mp.format IN (${T20_FMTS}) THEN ${BOWL_PTS_SQL} END) AS bowl_pts,
+             COUNT(DISTINCT CASE WHEN mp.format IN (${T20_FMTS}) THEN mp.match_id END) AS t20_matches,
              COUNT(DISTINCT mp.match_id) AS matches,
              MIN(mp.match_date) AS from_date,
              MAX(mp.match_date) AS to_date,
@@ -156,6 +166,9 @@ export async function GET(request: NextRequest) {
     const aggOf = (i: number) => batched[i * 4].rows[0] as unknown as {
       bat_fp: number | null;
       bowl_fp: number | null;
+      bat_pts: number | null;
+      bowl_pts: number | null;
+      t20_matches: number | null;
       matches: number;
       from_date: string | null;
       to_date: string | null;
@@ -236,9 +249,12 @@ export async function GET(request: NextRequest) {
       const bi = batIdx.get(canonicalVenue(v.canonical));
       const usable = bi && bi.source !== "neutral";
       const type = (usable ? venueTypeFromBatIndex(bi!.batIndex, batIdxMedian) : v.type) as VenueType;
-      const desc = usable ? describeBatIndex(bi!.batIndex, batIdxMedian) : null;
-      const batFp = usable ? bi!.batFp : (agg.bat_fp ?? null);
-      const bowlFp = usable ? bi!.bowlFp : (agg.bowl_fp ?? null);
+      const desc = usable ? describeBatIndex(bi!.batIndex, batIdxMedian, batBasis) : null;
+      // t20: points per match by discipline; otherwise the role split's avg FP per player.
+      const perMatch = (sum: number | null | undefined) =>
+        sum != null && agg.t20_matches ? sum / agg.t20_matches : null;
+      const batFp = usable ? bi!.batFp : batBasis === "t20" ? perMatch(agg.bat_pts) : (agg.bat_fp ?? null);
+      const bowlFp = usable ? bi!.bowlFp : batBasis === "t20" ? perMatch(agg.bowl_pts) : (agg.bowl_fp ?? null);
       const ratio = usable ? bi!.batIndex : null;
 
       return {
@@ -297,6 +313,8 @@ export async function GET(request: NextRequest) {
       neutral: ctx.neutral,
       gender: ctx.gender,
       venueFormats: ctx.venueFormats,
+      // "t20" = batting points ÷ bowling points (T20 tours); otherwise the role split. Drives wording.
+      batBowlBasis: batBasis,
       consensus,
       venues,
     });
