@@ -703,42 +703,10 @@ export interface TeamVenueSummary {
   }>;
 }
 
-// The team-header chip answers "does THIS team's schedule help batters or bowlers more than the
-// other teams' schedules?" — a comparison between grounds in the same tour. The per-ground `type`
-// is ABSOLUTE (who out-earns whom at that ground; see venueTypeFromBatIndex), and under Dream11
-// scoring bowlers out-earn batters at almost every ground, so for BBL|16 the absolute class read
-// "Bowl-friendly"/"Balanced" for all eleven grounds and the chip told you nothing (7 Dec 2026).
-// So the chip and the games mix use the ground's Bat Index RELATIVE to the median of this tour's
-// own sampled grounds, with the same ±3% "typical" band describeBatIndex uses. A ground with no
-// usable sample is null (not counted) — it used to inherit a placeholder "balanced".
-const TOUR_RELATIVE_BAND = 0.03;
-export function tourRelativeTypes(venues: TourVenue[]): Map<string, VenueType | null> {
-  const sampled = venues
-    .filter((v) => v.batIndex != null && v.batIndexSource !== "neutral")
-    .map((v) => v.batIndex as number)
-    .sort((a, b) => a - b);
-  const out = new Map<string, VenueType | null>();
-  if (sampled.length === 0) {
-    for (const v of venues) out.set(v.canonical, null);
-    return out;
-  }
-  const mid = Math.floor(sampled.length / 2);
-  const median = sampled.length % 2 ? sampled[mid] : (sampled[mid - 1] + sampled[mid]) / 2;
-  for (const v of venues) {
-    if (v.batIndex == null || v.batIndexSource === "neutral") {
-      out.set(v.canonical, null);
-      continue;
-    }
-    const rel = v.batIndex / median - 1;
-    out.set(v.canonical, rel > TOUR_RELATIVE_BAND ? "bat_road" : rel < -TOUR_RELATIVE_BAND ? "bowl_friendly" : "balanced");
-  }
-  return out;
-}
-
 export function buildTeamVenueSummaries(
   ctx: TourVenueContext
 ): Record<string, TeamVenueSummary> {
-  const typeOf = tourRelativeTypes(ctx.venues);
+  const typeOf = new Map(ctx.venues.map((v) => [v.canonical, v.type]));
   const idxOf = new Map(ctx.venues.map((v) => [v.canonical, v] as const));
   const out: Record<string, TeamVenueSummary> = {};
   for (const [team, schedule] of Object.entries(ctx.teamSchedule)) {
