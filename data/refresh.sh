@@ -118,8 +118,8 @@ echo ""
 
 python "$SCRIPT_DIR/etl_cricsheet.py"
 
-# The ETL never writes bat_position; ODI boards need it to seed batting orders.
-python "$SCRIPT_DIR/backfill_odi_bat_position.py"
+# The ETL never writes bat_position; fill it for every white-ball format (stats modal + ODI XI seeding).
+python "$SCRIPT_DIR/backfill_bat_position.py"
 
 echo ""
 

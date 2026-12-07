@@ -158,7 +158,7 @@ export async function GET(
       sql: `SELECT ROUND(AVG(bat_position), 1) AS avg_pos, COUNT(*) AS inns
        FROM match_performances
        WHERE player_id = ? AND bat_position IS NOT NULL
-         AND format IN ('HUN','WPL','T20','WBBL','BLAST')`,
+         AND format IN ('HUN','WPL','T20','WBBL','BLAST','BBL','IPL','PSL','CPL','SA20','ILT20','LPL','MLC','WCPL')`,
       args: [playerId],
     },
   ];
