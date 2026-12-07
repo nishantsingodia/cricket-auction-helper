@@ -140,9 +140,12 @@ export interface TeamVenueSummary {
 
 // bat/bowl class → short pill label + color (bowl-friendly=green, balanced=amber, bat=red).
 export const VENUE_CLASS_META: Record<VenueClass, { short: string; cls: string }> = {
-  bat_road: { short: "Bat-friendly", cls: "bg-red-600/80" },
-  balanced: { short: "Balanced", cls: "bg-amber-600/80" },
-  bowl_friendly: { short: "Bowl-friendly", cls: "bg-emerald-600/80" },
+  // Team-header classes are RELATIVE to the tour's other grounds (tourRelativeTypes), so the
+  // wording says "leaning", not "friendly" — under D11 scoring bowlers out-earn batters at most
+  // grounds, and the absolute fact lives in the venue modal ("Bowlers earn X% more here").
+  bat_road: { short: "Bat-leaning", cls: "bg-red-600/80" },
+  balanced: { short: "Typical", cls: "bg-amber-600/80" },
+  bowl_friendly: { short: "Bowl-leaning", cls: "bg-emerald-600/80" },
 };
 
 // "Lord's, London" -> "Lord's"; "The Rose Bowl, Southampton" -> "The Rose Bowl".
@@ -1152,14 +1155,19 @@ function TeamColumn({
           </span>
         </div>
         {venueSummary && (() => {
-          const dominant: VenueClass =
+          // null when nothing on this team's schedule has a usable sample (e.g. an all-new ground):
+          // show no class rather than the old all-zero fallthrough to "bowl_friendly".
+          const counted = venueSummary.bowlGames + venueSummary.batGames + venueSummary.balancedGames;
+          const dominant: VenueClass | null =
             venueSummary.homeType ??
-            (venueSummary.bowlGames >= venueSummary.batGames && venueSummary.bowlGames >= venueSummary.balancedGames
+            (counted === 0
+              ? null
+              : venueSummary.bowlGames >= venueSummary.batGames && venueSummary.bowlGames >= venueSummary.balancedGames
               ? "bowl_friendly"
               : venueSummary.batGames >= venueSummary.balancedGames
               ? "bat_road"
               : "balanced");
-          const meta = VENUE_CLASS_META[dominant];
+          const meta = dominant ? VENUE_CLASS_META[dominant] : null;
           return (
             <button
               type="button"
@@ -1175,7 +1183,7 @@ function TeamColumn({
                   {shortVenue(venueSummary.home)} · {venueSummary.homeGames}g home
                 </span>
               )}
-              <span className={`shrink-0 rounded px-1 leading-tight ${meta.cls}`}>{meta.short}</span>
+              {meta && <span className={`shrink-0 rounded px-1 leading-tight ${meta.cls}`}>{meta.short}</span>}
             </button>
           );
         })()}
@@ -1189,7 +1197,7 @@ function TeamColumn({
             title={(() => {
               // Ground-by-ground detail: how many games where, and that ground's Bat Index.
               const rows = (venueSummary.breakdown ?? []).map((b) => {
-                const cls = b.type === "bat_road" ? "Ba" : b.type === "bowl_friendly" ? "Bo" : "Ne";
+                const cls = b.type === "bat_road" ? "Ba" : b.type === "bowl_friendly" ? "Bo" : b.type === "balanced" ? "Ne" : "not counted";
                 const idx = b.batIndex != null ? b.batIndex.toFixed(3) : "no sample";
                 const n = b.batIndexMatches != null ? ` from ${b.batIndexMatches}m` : "";
                 return `${b.games}g  ${shortVenue(b.venue)} — ${idx} ${cls}${n}`;
@@ -1199,8 +1207,8 @@ function TeamColumn({
                 ...rows,
                 "",
                 "Bat Index = batting-FP / bowling-FP at that ground.",
-                "Above the league median (~0.91) favours batting, below favours bowling.",
-                "Ba = bat-friendly · Bo = bowl-friendly · Ne = neutral.",
+                "Classes compare each ground with the OTHER grounds in this tour (±3% of their median).",
+                "Ba = bat-leaning · Bo = bowl-leaning · Ne = typical. Grounds with no usable sample aren't counted.",
                 "Reporting only — venue does not affect any price.",
               ].join("\n");
             })()}

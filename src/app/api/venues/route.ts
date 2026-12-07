@@ -86,9 +86,24 @@ export async function GET(request: NextRequest) {
       // venues table's avg_run_rate column is actually AVG(fantasy_points) (misnamed in seed_venues.py)
       // and avg_second_innings_score is only hand-seeded for a few grounds — so we deliberately DON'T
       // surface either; the real scoring rate comes from the computed bowling economy below.
+      // Was AVG(venues.avg_first_innings_score), which seed_venues.py computes over EVERY format at
+      // the ground (Tests + ODIs included) and from bat runs only — Adelaide Oval read "245" on the BBL
+      // board. Now: average innings total for THIS tour's formats + gender since SINCE, taken as runs
+      // conceded by the bowling side (SUM(bowl_runs) per match × batting team = the innings minus
+      // byes/leg-byes). Per innings, not first innings: match_performances can't tell which side
+      // batted first (rows are stored in team-list order, not batting order).
       stmts.push({
-        sql: `SELECT AVG(avg_first_innings_score) AS fis FROM venues WHERE name IN (${vp})`,
-        args: [...v.variants],
+        sql: `SELECT AVG(t) AS fis FROM (
+             SELECT SUM(COALESCE(mp.bowl_runs,0)) AS t
+             FROM match_performances mp
+             JOIN players p ON mp.player_id = p.id
+             WHERE mp.venue_name IN (${vp})
+               AND mp.format IN (${fmtPlaceholders})
+               AND p.gender = ?
+               AND mp.match_date >= ?
+               AND COALESCE(mp.bowl_balls,0) > 0
+             GROUP BY mp.match_id, mp.opposition)`,
+        args: [...v.variants, ...ctx.venueFormats, ctx.gender, SINCE],
       });
 
       // 3) Recent matches at the ground (aggregated per match) + its top fantasy performer.

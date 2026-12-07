@@ -306,7 +306,7 @@ export function VenueDetailModal({
             <div>
               <h4 className="text-sm font-semibold text-amber-400 mb-2">How it plays — from match data</h4>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                <Stat label="Avg 1st inns" value={venue.avgFirstInnings != null ? String(venue.avgFirstInnings) : "—"} sub="total runs" />
+                <Stat label="Avg innings" value={venue.avgFirstInnings != null ? String(venue.avgFirstInnings) : "—"} sub="runs, this format since 2020" />
                 <Stat label="Scoring rate" value={venue.econ != null ? venue.econ.toFixed(2) : "—"} sub="runs / over" />
                 <Stat label="Wkts / match" value={venue.wktsPerMatch != null ? String(venue.wktsPerMatch) : "—"} sub="both teams" />
                 <Stat label="Boundaries / match" value={venue.boundariesPerMatch != null ? String(venue.boundariesPerMatch) : "—"} sub="4s + 6s" />

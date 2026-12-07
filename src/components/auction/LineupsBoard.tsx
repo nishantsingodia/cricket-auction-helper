@@ -317,7 +317,7 @@ function TeamLineup({
     ? venueSummary.batGames + venueSummary.balancedGames + venueSummary.bowlGames
     : 0;
   // Same fallback the grid header uses when there is no single home ground to classify.
-  const dominant: VenueClass | null = venueSummary
+  const dominant: VenueClass | null = venueSummary && (venueSummary.homeType != null || totalGames > 0)
     ? venueSummary.homeType ??
       (venueSummary.bowlGames >= venueSummary.batGames &&
       venueSummary.bowlGames >= venueSummary.balancedGames

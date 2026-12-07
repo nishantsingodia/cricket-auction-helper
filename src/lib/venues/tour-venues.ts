@@ -145,6 +145,53 @@ export const VENUE_PROFILES: Record<string, VenueProfile> = {
     style: "spin", pace: 3, swing: 2, turn: 4,
     note: "Playoffs venue — two-paced surface with spin assistance; heavy evening dew makes chasing easier under lights.",
   },
+  // — BBL|16: the eleven men's grounds (7 Dec 2026). Curated reads, cross-checked against the
+  // data-derived men's BBL/T20 wicket split shown beside them (2020 onward) — the numbers quoted in
+  // the notes are from that split, so the prose and the bars can't contradict each other. —
+  "Perth Stadium": {
+    style: "pace", pace: 5, swing: 2, turn: 2,
+    note: "The fastest, bounciest pitch in Australia, with long square boundaries — tall and express quicks thrive. Bowlers out-earn batters here more than anywhere else in the league. Spin mostly holds an end, though wrist-spin can use the bounce.",
+  },
+  "Brisbane Cricket Ground, Woolloongabba": {
+    style: "pace", pace: 4, swing: 3, turn: 2,
+    note: "Pace, bounce and some movement under lights. Quicks strike every 16 balls at 23 a wicket; spinners are tidy (7.6 an over) but rarely take wickets (29.5 a wicket).",
+  },
+  "Bellerive Oval": {
+    style: "seam-swing", pace: 3, swing: 4, turn: 2,
+    note: "Cool, breezy Hobart evenings help seam and swing, and the quicks strike often (every 17 balls, 24 a wicket). A decent batting deck once set; spinners are mainly there to hold an end.",
+  },
+  "Adelaide Oval": {
+    style: "mixed", pace: 3, swing: 2, turn: 3,
+    note: "True drop-in pitch; short square boundaries but long straight ones, so spinners bowling straight are hard to hit. Spin is the better type here — 7.6 an over and 25.7 a wicket against pace's 8.8 and 27.4.",
+  },
+  "Melbourne Cricket Ground": {
+    style: "mixed", pace: 3, swing: 2, turn: 3,
+    note: "The biggest boundaries in the league (about 8 sixes a game, the fewest of the main grounds) on a slower drop-in pitch. Spin and pace-off bowling are hard to get away (spin 7.3 an over). Clearly a bowler's ground.",
+  },
+  "Sydney Cricket Ground": {
+    style: "spin", pace: 2, swing: 2, turn: 4,
+    note: "Australia's spin ground — dry, slower, and grips more as it wears. Spinners go at 7.2 an over with the best average of any type here; pace is expensive (8.6). The Sixers have long built their home attack around spin.",
+  },
+  "Sydney Showground Stadium": {
+    style: "pace", pace: 2, swing: 2, turn: 2,
+    note: "Slow, low surface where seamers' cutters and slower balls do the damage — the best pace numbers in the league (every 16 balls, 21 a wicket). Spinners are economical (7.7 an over) but take few wickets (30 a wicket).",
+  },
+  "Manuka Oval": {
+    style: "spin", pace: 2, swing: 2, turn: 4,
+    note: "Small, dry Canberra ground that turns — spin takes 38% of the wickets at 24 each, clearly better than pace (27.5). Seamers who take pace off do better than those who hit the deck.",
+  },
+  "University of Tasmania Stadium, Launceston": {
+    style: "seam-swing", pace: 3, swing: 4, turn: 2,
+    note: "Cold, often damp Tasmanian ground — seamers have taken 81% of the wickets at 16 each. Only 4 men's BBL games on record, so treat this as a lean, not a fact.",
+  },
+  "Junction Oval, Melbourne": {
+    style: "mixed", pace: 3, swing: 3, turn: 2,
+    note: "Small suburban St Kilda ground (Victoria's Shield home), new to the men's BBL — only 2 games on record. Expect short boundaries and plenty of sixes; no reliable spin/pace read yet.",
+  },
+  "MA Chidambaram Stadium, Chepauk": {
+    style: "spin", pace: 2, swing: 2, turn: 4,
+    note: "Slow, dry Chennai surface that grips — traditionally CSK's spin fortress in the IPL. Hosts one game (the opener, Renegades v Scorchers, 12 Dec), in the north-east monsoon season, so rain and evening dew are both live risks.",
+  },
 };
 
 // ENG v SL + IND v AFG twin T20I tour, Sep 2026. `variants` matter: cricsheet renamed the English
@@ -656,10 +703,42 @@ export interface TeamVenueSummary {
   }>;
 }
 
+// The team-header chip answers "does THIS team's schedule help batters or bowlers more than the
+// other teams' schedules?" — a comparison between grounds in the same tour. The per-ground `type`
+// is ABSOLUTE (who out-earns whom at that ground; see venueTypeFromBatIndex), and under Dream11
+// scoring bowlers out-earn batters at almost every ground, so for BBL|16 the absolute class read
+// "Bowl-friendly"/"Balanced" for all eleven grounds and the chip told you nothing (7 Dec 2026).
+// So the chip and the games mix use the ground's Bat Index RELATIVE to the median of this tour's
+// own sampled grounds, with the same ±3% "typical" band describeBatIndex uses. A ground with no
+// usable sample is null (not counted) — it used to inherit a placeholder "balanced".
+const TOUR_RELATIVE_BAND = 0.03;
+export function tourRelativeTypes(venues: TourVenue[]): Map<string, VenueType | null> {
+  const sampled = venues
+    .filter((v) => v.batIndex != null && v.batIndexSource !== "neutral")
+    .map((v) => v.batIndex as number)
+    .sort((a, b) => a - b);
+  const out = new Map<string, VenueType | null>();
+  if (sampled.length === 0) {
+    for (const v of venues) out.set(v.canonical, null);
+    return out;
+  }
+  const mid = Math.floor(sampled.length / 2);
+  const median = sampled.length % 2 ? sampled[mid] : (sampled[mid - 1] + sampled[mid]) / 2;
+  for (const v of venues) {
+    if (v.batIndex == null || v.batIndexSource === "neutral") {
+      out.set(v.canonical, null);
+      continue;
+    }
+    const rel = v.batIndex / median - 1;
+    out.set(v.canonical, rel > TOUR_RELATIVE_BAND ? "bat_road" : rel < -TOUR_RELATIVE_BAND ? "bowl_friendly" : "balanced");
+  }
+  return out;
+}
+
 export function buildTeamVenueSummaries(
   ctx: TourVenueContext
 ): Record<string, TeamVenueSummary> {
-  const typeOf = new Map(ctx.venues.map((v) => [v.canonical, v.type]));
+  const typeOf = tourRelativeTypes(ctx.venues);
   const idxOf = new Map(ctx.venues.map((v) => [v.canonical, v] as const));
   const out: Record<string, TeamVenueSummary> = {};
   for (const [team, schedule] of Object.entries(ctx.teamSchedule)) {
