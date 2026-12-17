@@ -687,8 +687,10 @@ export async function getTourVenueContext(tournamentName: string): Promise<TourV
           batIndexByGround: d.batIndexByGround,
         };
       })()),
-      teamSchedule: { ENG: schedule, PAK: schedule },
-      homeOf: { ENG: null, PAK: null },
+      // Keyed by each tour's OWN team codes — this was hard-coded { ENG, PAK } from the first Test
+      // tour, so every later one (SA v AUS, ENG v SA) got no per-team schedule in the header.
+      teamSchedule: Object.fromEntries(testTour.teams.map((t) => [t.short, schedule])),
+      homeOf: Object.fromEntries(testTour.teams.map((t) => [t.short, null])),
     };
   }
 

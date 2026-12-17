@@ -16,6 +16,11 @@ import {
   SA_VS_AUS_TEST_2026_NAME,
   SA_AUS_TEST_VENUES,
 } from "./sa-vs-aus-test-2026";
+import {
+  SA_VS_ENG_TEST_2026_NAME,
+  SA_VS_ENG_TEST_2026,
+  SA_ENG_TEST_VENUES,
+} from "./eng-vs-sa-test-2026";
 
 export interface TestTour {
   name: string;
@@ -29,6 +34,9 @@ export const TEST_TOURS: TestTour[] = [
   { name: ENG_VS_PAK_TEST_2026_NAME, teams: ENG_VS_PAK_TEST_2026, venues: ENG_PAK_TEST_VENUES },
   // ENG v PAK keeps the role prior (settled; FC was display-only by choice). SA v AUS opts in.
   { name: SA_VS_AUS_TEST_2026_NAME, teams: SA_VS_AUS_TEST_2026, venues: SA_AUS_TEST_VENUES, fcPrior: true },
+  // England tour of SA 2026-27. fcPrior on, as SA v AUS: England's thin-Test players (Patterson-White,
+  // uncapped, 69 County Championship games) shrink toward their own county form, not the role prior.
+  { name: SA_VS_ENG_TEST_2026_NAME, teams: SA_VS_ENG_TEST_2026, venues: SA_ENG_TEST_VENUES, fcPrior: true },
 ];
 
 export function getTestTour(name: string | null | undefined): TestTour | null {

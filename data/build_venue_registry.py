@@ -64,8 +64,19 @@ def norm_city(c):
     c = (c or "").strip().lower()
     return CITY_ALIASES.get(c, c)
 
+# Same ground, different BASE names (cricsheet changed the name itself, not just the city suffix).
+# Each entry is a deliberate merge. Johannesburg's Wanderers has been stored as "New Wanderers
+# Stadium" (to 2017), "The Wanderers Stadium" (to 2023) and "Wanderers Stadium, Johannesburg"
+# (2026) — three separate grounds to every venue read until this. NOT Windhoek's "Wanderers" /
+# "Wanderers Cricket Ground", which are a different ground and keep their own base names.
+BASE_NAME_ALIASES = {
+    "new wanderers stadium": "Wanderers Stadium",
+    "the wanderers stadium": "Wanderers Stadium",
+}
+
 def base_name(n):
-    return n.split(",")[0].strip()
+    b = n.split(",")[0].strip()
+    return BASE_NAME_ALIASES.get(b.lower(), b)
 
 def slug(*parts):
     s = re.sub(r"[^a-z0-9]+", "-", " ".join(p for p in parts if p).lower())

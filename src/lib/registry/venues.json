@@ -2811,17 +2811,6 @@
     "New Farnley CC, Leeds"
    ]
   },
-  "new-wanderers-stadium-johannesburg": {
-   "canonical": "New Wanderers Stadium",
-   "city": "johannesburg",
-   "country": "South Africa",
-   "espn_venue_id": null,
-   "matches": 57,
-   "aliases": [
-    "New Wanderers Stadium",
-    "New Wanderers Stadium, Johannesburg"
-   ]
-  },
   "newlands-cape-town": {
    "canonical": "Newlands",
    "city": "cape town",
@@ -4226,10 +4215,13 @@
    "city": "johannesburg",
    "country": null,
    "espn_venue_id": null,
-   "matches": 55,
+   "matches": 114,
    "aliases": [
     "The Wanderers Stadium",
-    "The Wanderers Stadium, Johannesburg"
+    "The Wanderers Stadium, Johannesburg",
+    "New Wanderers Stadium",
+    "New Wanderers Stadium, Johannesburg",
+    "Wanderers Stadium, Johannesburg"
    ]
   },
   "three-ws-oval-cave-hill": {

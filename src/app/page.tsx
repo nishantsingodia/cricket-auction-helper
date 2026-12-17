@@ -176,6 +176,13 @@ export default function HomePage() {
       format: "TEST",
       note: "3-Test bilateral · D11 Test FPS scored per innings · red-ball form only (60mo), FC display-only",
     },
+    {
+      // The id MUST equal SA_VS_ENG_TEST_2026_NAME — registered in src/lib/squads/test-tours.ts.
+      id: "South Africa vs England Men's Test 2026-27",
+      label: "South Africa vs England Men's Test 2026-27",
+      format: "TEST",
+      note: "3-Test bilateral (Wanderers / Centurion / Newlands) · D11 Test FPS per innings · red-ball form (60mo) + county-form prior",
+    },
   ];
 
   // Create form state
