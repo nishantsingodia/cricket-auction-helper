@@ -102,11 +102,12 @@ const AUS_NZ: TestTeam[] = [
       { name: "Tom Blundell", csid: "21e5f325", role: "WK" },                   // 6  keeper
       { name: "Glenn Phillips", csid: "9a46c4e5", role: "AR" },                 // 7
       { name: "Nathan Smith", csid: "05b1aef8", role: "AR" },                   // 8
-      { name: "Jacob Duffy", csid: "dadbdb68", role: "BOWL" },                  // 9
-      { name: "Matthew Fisher", csid: "7068c81e", role: "BOWL", matches: 2.4,   // 10
-        note: "Expected ~2.4 of 3. NZ's MJ Fisher (not England's). One of Fisher/Rae likely makes way when Jamieson or Henry returns." },
-      { name: "Michael Rae", csid: "1c06d60a", role: "BOWL", matches: 2.4,      // 11
-        note: "Expected ~2.4 of 3. One of Fisher/Rae likely makes way when Jamieson or Henry returns." },
+      { name: "Jacob Duffy", csid: "dadbdb68", role: "BOWL", matches: 2.5,     // 9
+        note: "Expected ~2.5 of 3. Dropped for Perth (Henry/Jamieson/O'Rourke preferred); in for Adelaide only because Henry is injured and Jamieson rested. With O'Rourke gone he is the likeliest 3rd seamer when they return, but a 2-seam + Patel XI at the SCG would cost him." },
+      { name: "Matthew Fisher", csid: "7068c81e", role: "BOWL", matches: 1.8,   // 10
+        note: "Expected ~1.8 of 3. NZ's MJ Fisher (not England's). Adelaide only for sure; Jamieson and Henry returning would push Fisher and/or Rae out at the MCG and SCG." },
+      { name: "Michael Rae", csid: "1c06d60a", role: "BOWL", matches: 1.8,      // 11
+        note: "Expected ~1.8 of 3. Adelaide only for sure; Jamieson and Henry returning would push Fisher and/or Rae out at the MCG and SCG." },
       { name: "Matt Henry", csid: "e84ac20c", role: "BOWL", matches: 1.0,       // 12
         note: "Expected ~1 of 3. MISSES Adelaide (back disc injury, Perth Day 1); 'could still take part' at the MCG and SCG." },
       { name: "Kyle Jamieson", csid: "68c56d09", role: "BOWL", matches: 1.4,    // 13
