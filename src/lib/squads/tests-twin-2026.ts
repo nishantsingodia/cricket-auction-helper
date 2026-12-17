@@ -42,11 +42,11 @@ const SA_ENG_OVERRIDES: Record<string, { matches?: number; note: string }> = {
   // England
   c834c290: { matches: 2.0, note: "Expected ~2 of 3. MISSES the Wanderers (ill; Cox keeps wicket). Back for Centurion if recovered." },
   "86f84b37": { matches: 1.2, note: "Expected ~1 of 3. DEBUT at the Wanderers for the ill Jamie Smith; keeps the spot only while Smith is out." },
-  cad40f5e: { note: "Expected ~2 of 3. Fourth-seamer call with Baker (~60/40 Carse); awaiting a Cricket Regulator disrepute verdict." },
+  cad40f5e: { matches: 1.0, note: "Expected ~1 of 3. LEFT OUT at the Wanderers (Baker got the 4th-seamer spot); needs Baker to fail or a rotation. Awaiting a Cricket Regulator disrepute verdict." },
   "70d57519": { note: "Expected ~2.7 of 3. Likely new ball; some rotation risk over three Tests in three weeks." },
-  "0f3ee070": { note: "Expected ~2.4 of 3. Fitness history; rotation risk on the short turnarounds." },
+  "0f3ee070": { note: "Expected ~2.4 of 3. PLAYS the Wanderers (new-ball pair with Atkinson). Fitness history; rotation risk on the 4-5 day turnarounds before Centurion and Newlands." },
   "5574750c": { note: "Expected ~2.3 of 3. Workload-managed (rested from the Australia white-ball tour)." },
-  "78c12883": { note: "Expected ~1 of 3. The other half of the Carse/Baker fourth-seamer call." },
+  "78c12883": { matches: 2.0, note: "Expected ~2 of 3. PLAYS the Wanderers: won the 4th-seamer call over Carse. Incumbent, but Carse or Patterson-White (Newlands) could take the spot." },
   d48c0f40: { note: "Expected ~1 of 3. UNCAPPED left-arm spinner; tipped to debut at Newlands, not the Wanderers. Priced on county form." },
   "679cd31e": { note: "Expected ~0.75 of 3. Reserve seamer; not in the projected XI." },
 };
