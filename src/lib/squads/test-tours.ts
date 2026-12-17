@@ -21,6 +21,12 @@ import {
   SA_VS_ENG_TEST_2026,
   SA_ENG_TEST_VENUES,
 } from "./eng-vs-sa-test-2026";
+import {
+  TESTS_TWIN_2026_NAME,
+  TESTS_TWIN_2026,
+  TESTS_TWIN_2026_VENUES,
+  TESTS_TWIN_2026_TEAM_VENUES,
+} from "./tests-twin-2026";
 
 export interface TestTour {
   name: string;
@@ -28,6 +34,9 @@ export interface TestTour {
   venues: { canonical: string; variants: string[] }[];
   /** Shrink thin-Test players toward their own FC form instead of the role prior (engine.ts). */
   fcPrior?: boolean;
+  /** TWIN Test pools only: team short → the canonical grounds THAT side plays at. Omitted = every
+   *  side plays every ground (a single bilateral series). */
+  teamVenues?: Record<string, string[]>;
 }
 
 export const TEST_TOURS: TestTour[] = [
@@ -37,6 +46,11 @@ export const TEST_TOURS: TestTour[] = [
   // England tour of SA 2026-27. fcPrior on, as SA v AUS: England's thin-Test players (Patterson-White,
   // uncapped, 69 County Championship games) shrink toward their own county form, not the role prior.
   { name: SA_VS_ENG_TEST_2026_NAME, teams: SA_VS_ENG_TEST_2026, venues: SA_ENG_TEST_VENUES, fcPrior: true },
+  // First TWIN Test pool: SA v ENG (3) + the last 3 of AUS v NZ, one purse. No opposition factor.
+  {
+    name: TESTS_TWIN_2026_NAME, teams: TESTS_TWIN_2026, venues: TESTS_TWIN_2026_VENUES,
+    teamVenues: TESTS_TWIN_2026_TEAM_VENUES, fcPrior: true,
+  },
 ];
 
 export function getTestTour(name: string | null | undefined): TestTour | null {

@@ -689,7 +689,15 @@ export async function getTourVenueContext(tournamentName: string): Promise<TourV
       })()),
       // Keyed by each tour's OWN team codes — this was hard-coded { ENG, PAK } from the first Test
       // tour, so every later one (SA v AUS, ENG v SA) got no per-team schedule in the header.
-      teamSchedule: Object.fromEntries(testTour.teams.map((t) => [t.short, schedule])),
+      // A twin Test pool scopes each side to its own series' grounds (teamVenues).
+      teamSchedule: Object.fromEntries(
+        testTour.teams.map((t) => [
+          t.short,
+          testTour.teamVenues?.[t.short]
+            ? schedule.filter((s) => testTour.teamVenues![t.short].includes(s.venue))
+            : schedule,
+        ])
+      ),
       homeOf: Object.fromEntries(testTour.teams.map((t) => [t.short, null])),
     };
   }

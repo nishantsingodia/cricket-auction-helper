@@ -177,6 +177,13 @@ export default function HomePage() {
       note: "3-Test bilateral · D11 Test FPS scored per innings · red-ball form only (60mo), FC display-only",
     },
     {
+      // The id MUST equal TESTS_TWIN_2026_NAME — registered in src/lib/squads/test-tours.ts.
+      id: "SA v ENG + AUS v NZ Men's Tests 2026-27",
+      label: "SA v ENG + AUS v NZ Men's Tests 2026-27 (twin)",
+      format: "TEST",
+      note: "Twin Test pool · SA v ENG 3 Tests + AUS v NZ Tests 2–4 (Adelaide / MCG / SCG) · red-ball form (60mo) + county/Shield prior",
+    },
+    {
       // The id MUST equal SA_VS_ENG_TEST_2026_NAME — registered in src/lib/squads/test-tours.ts.
       id: "South Africa vs England Men's Test 2026-27",
       label: "South Africa vs England Men's Test 2026-27",
